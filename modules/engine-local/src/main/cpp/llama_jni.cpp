@@ -22,12 +22,36 @@ constexpr std::size_t kMaximumThreads = 6;
 
 std::once_flag g_backend_once;
 std::mutex g_models_mutex;
+std::mutex g_log_mutex;
+std::string g_last_log;
 std::unordered_map<std::string, llama_model *> g_models;
+
+void CaptureLog(ggml_log_level, const char *text, void *) {
+  if (text == nullptr) {
+    return;
+  }
+  std::lock_guard<std::mutex> guard(g_log_mutex);
+  g_last_log.assign(text);
+}
+
+std::string LastLogLine() {
+  std::lock_guard<std::mutex> guard(g_log_mutex);
+  std::string text = g_last_log;
+  while (!text.empty()
+         && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) {
+    text.pop_back();
+  }
+  const std::size_t newline = text.rfind('\n');
+  if (newline != std::string::npos) {
+    text.erase(0, newline + 1);
+  }
+  return text;
+}
 
 void EnsureBackend() {
   std::call_once(g_backend_once, [] {
+    llama_log_set(&CaptureLog, nullptr);
     llama_backend_init();
-    llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
   });
 }
 
@@ -218,7 +242,9 @@ Java_cn_lineai_engine_local_NativeLlamaEngine_nativeGenerate(
   llama_model *model = AcquireModel(path, std::max(0, static_cast<int>(gpu_layers)),
                                     &ReportProgress, &progress_context);
   if (model == nullptr) {
-    Throw(env, "llama.cpp could not load " + path);
+    const std::string reason = LastLogLine();
+    Throw(env, "llama.cpp could not load " + path
+                   + (reason.empty() ? std::string() : ": " + reason));
     return nullptr;
   }
   env->CallVoidMethod(callback, on_load_progress, 100);

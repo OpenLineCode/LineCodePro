@@ -188,7 +188,12 @@ android {
     packaging {
         jniLibs {
             if (!enableLocalModel || !bundleLocalModel) {
-                excludes += listOf("**/libllama*.so", "**/libggml*.so", "**/liblinecode_local_model.so")
+                excludes += listOf(
+                    "**/libllama*.so",
+                    "**/libggml*.so",
+                    "**/liblinecode_local_model.so",
+                    "**/libomp.so"
+                )
             }
         }
     }

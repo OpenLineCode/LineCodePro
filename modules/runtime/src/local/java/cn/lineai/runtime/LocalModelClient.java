@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import cn.lineai.engine.local.LocalModelSupport;
 import cn.lineai.engine.local.NativeLlamaEngine;
 import cn.lineai.core.kernel.error.DomainException;
 import cn.lineai.core.kernel.error.ErrorCode;
@@ -53,6 +54,7 @@ public final class LocalModelClient implements ModelClient {
     private void run(ModelConfig model, ChatRequest request, Listener listener,
                      AtomicBoolean cancelled) {
         try {
+            NativeLlamaEngine.requireAvailable();
             List<String> roles = new ArrayList<>();
             List<String> contents = new ArrayList<>();
             if (!request.systemPrompt.isEmpty()) {
@@ -89,9 +91,26 @@ public final class LocalModelClient implements ModelClient {
             if (!cancelled.get()) listener.onComplete();
         } catch (Throwable error) {
             if (cancelled.get()) return;
-            listener.onError(new DomainException(ErrorCode.UNKNOWN,
-                    error.getMessage() == null ? error.getClass().getSimpleName()
-                            : error.getMessage()));
+            String detail = describe(error);
+            if (NativeLlamaEngine.isAvailable()) {
+                detail += " | runtime: " + LocalModelSupport.runtimeInfo();
+            }
+            listener.onError(new DomainException(ErrorCode.UNKNOWN, detail));
         }
+    }
+
+    /**
+     * Returns the root cause message, unwrapping class-initialization failures that otherwise
+     * report only the name of the engine class.
+     */
+    private static String describe(Throwable error) {
+        Throwable cause = error;
+        while ((cause instanceof ExceptionInInitializerError
+                || cause instanceof NoClassDefFoundError) && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        return message == null || message.isEmpty()
+                ? cause.getClass().getSimpleName() : message;
     }
 }

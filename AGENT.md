@@ -260,4 +260,5 @@ pipes cannot be drained with a timeout without a reader thread), `platform-andro
 - SkillHub integration covers store search/install, detail with SKILL.md and comments, WebView login
   and publishing through the official API.
 - Local GGUF models require the arm64 native build (`linecodeEnableLocalModel=true` and the
-  vendored `third_party/llama-cpp` headers/prebuilt runtime).
+  vendored `third_party/llama-cpp` headers/prebuilt runtime, including the LLVM OpenMP runtime
+  that ggml links against).

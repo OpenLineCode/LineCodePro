@@ -45,6 +45,27 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # The local-model APK bundles the prebuilt llama.cpp/ggml runtime and the LLVM OpenMP
+      # runtime. A dependency missing from this directory would only surface as a dlopen
+      # failure on a device, so verify the closure on every pull request without building
+      # the native app.
+      - name: Verify the vendored local-model runtime is self-contained
+        run: |
+          set -euo pipefail
+          dir=third_party/llama-cpp/prebuilt/arm64-v8a
+          platform=" libc.so libm.so libdl.so liblog.so libandroid.so libz.so libc++_shared.so "
+          for library in "$dir"/*.so; do
+            while IFS= read -r dependency; do
+              case "$platform" in
+                *" $dependency "*) continue ;;
+              esac
+              if [ ! -f "$dir/$dependency" ]; then
+                echo "::error::$(basename "$library") needs $dependency, which is not vendored"
+                exit 1
+              fi
+            done < <(readelf -d "$library" | grep '(NEEDED)' | sed -n 's/.*\[\(.*\.so\)\].*/\1/p')
+          done
+
       - name: Run architecture guards
         run: ./gradlew verifyAll :app:verifyAll :arch-test:test
 
@@ -62,7 +83,7 @@ jobs:
           set -euo pipefail
           apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
           test -n "$apk"
-          if unzip -l "$apk" | grep -qE 'libllama|libggml|liblinecode_local_model'; then
+          if unzip -l "$apk" | grep -qE 'libllama|libggml|liblinecode_local_model|libomp'; then
             echo "::error::The slim APK contains llama.cpp native libraries."
             exit 1
           fi

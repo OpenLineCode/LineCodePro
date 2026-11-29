@@ -104,7 +104,7 @@ modules/arch-test/      包归属、依赖、纯度和卫生测试
 | 构建参数 | 默认值 | 作用 |
 | --- | --- | --- |
 | `linecodeEnableLocalModel` | `false` | 编译 `engine-local` 和本地 UI，显示“本地模型”入口与协议页；关闭时全部移除。 |
-| `linecodeLocalModelBundle` | 跟随 `linecodeEnableLocalModel` | 把 `libllama.so`、`libggml*.so`、`libc++_shared.so` 打进 APK。 |
+| `linecodeLocalModelBundle` | 跟随 `linecodeEnableLocalModel` | 把 `libllama.so`、`libggml*.so`、`libomp.so`、`libc++_shared.so` 打进 APK。 |
 | `linecodeLocalModelGpu` | `true` | 在本地模型表单中提供 GPU 加速选项。 |
 | `linecodeLlamaCppSourceDir` | `third_party/llama-cpp` | llama.cpp 头文件目录。 |
 | `linecodeLlamaPrebuiltDir` | `third_party/llama-cpp/prebuilt/arm64-v8a` | arm64 预编译 llama.cpp 库目录。 |
@@ -117,7 +117,7 @@ modules/arch-test/      包归属、依赖、纯度和卫生测试
 ./gradlew clean :app:assembleRelease -PlinecodeEnableLocalModel=true
 ```
 
-本地版链接仓库内置的 `third_party/llama-cpp` 头文件与 arm64 预编译运行库（见该目录 README）；也可以通过上述两个目录属性指向独立的 llama.cpp 检出。只打开后端但不打包库的构建仍会链接它，但 APK 中不含共享库，仅用于开发。
+本地版链接仓库内置的 `third_party/llama-cpp` 头文件与 arm64 预编译运行库（见该目录 README）；也可以通过上述两个目录属性指向独立的 llama.cpp 检出。ggml 的 CPU 后端会链接 LLVM OpenMP 运行时，因此预编译目录同时包含 `libomp.so`；缺少它时 CMake 配置阶段就会失败，而不会再产出一个无法加载模型的 APK。只打开后端但不打包库的构建仍会链接它，但 APK 中不含共享库，仅用于开发。
 
 切换精简版/本地版必须先执行 `clean`，因为两个变体写入同一个 APK 路径；否则旧的增量打包可能残留 zipflinger 虚拟条目填充。
 
