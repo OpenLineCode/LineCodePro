@@ -154,6 +154,39 @@ jobs:
       - name: Build local model release APK
         run: ./gradlew clean :app:assembleRelease -PlinecodeEnableLocalModel=true
 
+      # A local APK that misses one of the shared objects the prebuilt ggml runtime links
+      # against only fails at dlopen time on the device. Verify the file set and the complete
+      # NEEDED closure before the artifact is published.
+      - name: Verify local APK native runtime
+        run: |
+          set -euo pipefail
+          version_name="$(grep -E '^val releaseVersionName = "' app/build.gradle.kts | sed 's/.*"\([^"]*\)".*/\1/')"
+          apk="app/release/LineCode Pro ${version_name}-local.APK"
+          test -f "$apk"
+          expected="libc++_shared.so libggml-base.so libggml-cpu.so libggml.so liblinecode_local_model.so libllama.so libomp.so"
+          actual="$(unzip -Z1 "$apk" | sed -n 's#^lib/arm64-v8a/\([^/]*\.so\)$#\1#p' | sort)"
+          for library in $expected; do
+            if ! printf '%s\n' "$actual" | grep -qx "$library"; then
+              echo "::error::$apk is missing lib/arm64-v8a/$library"
+              exit 1
+            fi
+          done
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$work"
+          platform=" libc.so libm.so libdl.so liblog.so libandroid.so libz.so "
+          for library in "$work"/lib/arm64-v8a/*.so; do
+            while IFS= read -r dependency; do
+              case "$platform" in
+                *" $dependency "*) continue ;;
+              esac
+              if [ ! -f "$work/lib/arm64-v8a/$dependency" ]; then
+                echo "::error::$(basename "$library") needs $dependency, which is not packaged"
+                exit 1
+              fi
+            done < <(readelf -d "$library" | grep '(NEEDED)' | sed -n 's/.*\[\(.*\.so\)\].*/\1/p')
+          done
+
       - name: Get version info
         id: version
         run: |

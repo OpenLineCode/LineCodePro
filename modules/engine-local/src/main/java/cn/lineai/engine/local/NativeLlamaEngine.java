@@ -3,10 +3,10 @@ package cn.lineai.engine.local;
 /**
  * JNI entry points for the bundled llama.cpp backend.
  *
- * <p>This module is Android and native by design: the methods below are implemented in C++ under
- * {@code src/main/cpp} and the shared library is loaded once at class initialization. The class
- * fails fast with {@link UnsatisfiedLinkError} when the backend was not compiled into the build,
- * which callers must treat as "local model unavailable".</p>
+ * <p>The shared library is resolved lazily so a missing or broken native runtime degrades into a
+ * diagnosable {@link #unavailableReason()} instead of poisoning this class with a failed static
+ * initializer. Callers must check {@link #isAvailable()} or call {@link #requireAvailable()}
+ * before invoking the native methods.</p>
  */
 public final class NativeLlamaEngine {
 
@@ -38,12 +38,67 @@ public final class NativeLlamaEngine {
         boolean isCancelled();
     }
 
-    static {
-        System.loadLibrary("linecode_local_model");
+    /**
+     * Loads the JNI library exactly once and retains the failure instead of throwing, so later
+     * attempts can report the original dlopen or symbol error.
+     */
+    private static final class Library {
+
+        static final Throwable FAILURE;
+
+        static {
+            Throwable failure = null;
+            try {
+                System.loadLibrary("linecode_local_model");
+            } catch (Throwable error) {
+                failure = error;
+            }
+            FAILURE = failure;
+        }
+
+        /** Not instantiable; the holder only owns the load result. */
+        private Library() {
+        }
     }
 
     /** Not instantiable; the engine exposes static native entry points only. */
     private NativeLlamaEngine() {
+    }
+
+    /**
+     * Reports whether the native backend library was loaded successfully.
+     *
+     * @return true when the JNI library is available for native calls
+     */
+    public static boolean isAvailable() {
+        return Library.FAILURE == null;
+    }
+
+    /**
+     * Describes why the native backend is unavailable.
+     *
+     * @return the original loader message, or an empty string when the backend is available
+     */
+    public static String unavailableReason() {
+        Throwable failure = Library.FAILURE;
+        if (failure == null) {
+            return "";
+        }
+        String message = failure.getMessage();
+        return message == null || message.isEmpty()
+                ? failure.getClass().getSimpleName() : message;
+    }
+
+    /**
+     * Fails with a descriptive exception when the native backend did not load.
+     *
+     * @throws IllegalStateException when the JNI library is unavailable, carrying the loader error
+     */
+    public static void requireAvailable() {
+        if (!isAvailable()) {
+            throw new IllegalStateException(
+                    "local model backend unavailable: " + unavailableReason(), Library.FAILURE);
+        }
     }
 
     /**

@@ -57,10 +57,16 @@ public final class LocalModelSupport {
      */
     public static String runtimeInfo() {
         if (!isEnabled()) return "local model backend is not compiled into this build";
+        if (!NativeLlamaEngine.isAvailable()) {
+            return "local model backend unavailable: " + NativeLlamaEngine.unavailableReason();
+        }
         try {
             return NativeLlamaEngine.nativeRuntimeInfo();
         } catch (Throwable error) {
-            return "local model backend unavailable: " + error.getMessage();
+            String message = error.getMessage();
+            return "local model backend unavailable: "
+                    + (message == null || message.isEmpty()
+                            ? error.getClass().getSimpleName() : message);
         }
     }
 }
