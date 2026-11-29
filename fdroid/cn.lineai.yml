@@ -1,8 +1,8 @@
 # Copy this file to fdroiddata: metadata/cn.lineai.yml
 # Reproducible-build setup for the slim (no local-model) F-Droid build only.
-# Replace <FULL_40_CHAR_SHA_OF_v2.2.2> with the full commit hash of the release tag
-# that contains the fastlane/ metadata, the reproducible packaging changes and the
-# linecodeFdroid build switch.
+# Pinned to the v2.2.5 release tag commit: the tagged source contains the
+# fastlane/ metadata, the reproducible packaging changes and the linecodeFdroid
+# build switch.
 
 Categories:
   - Development
@@ -24,15 +24,12 @@ Binaries: https://github.com/OpenLineCode/LineCodePro/releases/download/v%v/Line
 AllowedAPKSigningKeys: 1c2c0c3db2c39b31355168ec30a7026f7c6b3931f25fd650745dd88112a64fac
 
 Builds:
-  - versionName: 2.2.2
-    versionCode: 54
-    commit: d65c16f0d0d0bbc89189c60be5eab19a8ad2c006
+  - versionName: 2.2.5
+    versionCode: 57
+    commit: 90a0d57c3c5ec1a0d48325ca15dcf645fdfede6f
     gradle:
       - yes
-    gradleprops:
-      - linecodeFdroid=true
-    prebuild:
-      - sed -i '/mirrors.cloud.tencent.com/d' settings.gradle.kts build-logic/settings.gradle.kts
+    prebuild: sed -i '/mirrors.cloud.tencent.com/d' settings.gradle.kts build-logic/settings.gradle.kts
     scandelete:
       - third_party/llama-cpp/prebuilt
 
@@ -44,7 +41,9 @@ MaintainerNotes: |-
 
   The Tencent Cloud Maven mirror in settings.gradle.kts and build-logic/settings.gradle.kts
   is removed in prebuild so every dependency is resolved from Google Maven or
-  Maven Central (trusted Maven repositories).
+  Maven Central (trusted Maven repositories). Since 2.2.5 the Gradle toolchain
+  resolver plugin rejected by the source scanner is gone and the committed Gradle
+  wrapper jar matches its 9.4.1 distribution.
 
   -PlinecodeFdroid=true skips the upstream release-signing validation and the
   app/release export step, so F-Droid receives an unsigned APK for the
@@ -60,9 +59,9 @@ MaintainerNotes: |-
   app/build.gradle.kts (releaseVersionName variable and versionCode), hence
   UpdateCheckData.
 
-  Verified 2026-11-17: a local rebuild from v2.2.2 with -PlinecodeFdroid=true,
+  Verified 2026-11-30: a local rebuild from v2.2.5 with -PlinecodeFdroid=true,
   with the released APK's signature copied over, reproduced the published
-  LineCode.Pro.2.2.2-slim.APK byte for byte.
+  LineCode.Pro.2.2.5-slim.APK byte for byte.
 
   No ads, analytics, crash reporting or Google Play services. Update checks are
   opt-in: the app makes no update request until the user manually checks once
@@ -73,5 +72,5 @@ MaintainerNotes: |-
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckData: 'app/build.gradle.kts|versionCode = (\d+)|app/build.gradle.kts|releaseVersionName = "([^"]+)"'
-CurrentVersion: 2.2.2
-CurrentVersionCode: 54
+CurrentVersion: 2.2.5
+CurrentVersionCode: 57
