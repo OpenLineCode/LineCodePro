@@ -15,7 +15,8 @@ import cn.lineai.ui.kit.SettingsSection;
 import cn.lineai.ui.tokens.Tokens;
 
 /** Wake lock, foreground service, silent audio and battery whitelist switches. */
-public final class KeepAliveSettingsPage extends SettingsPage implements Refreshable {
+public final class KeepAliveSettingsPage extends SettingsPage
+        implements Refreshable, SettingsStateView {
 
     /** Host callbacks reflecting the real system state behind the switches. */
     public interface Listener {

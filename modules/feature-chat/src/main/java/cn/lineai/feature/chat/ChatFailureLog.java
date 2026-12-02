@@ -59,6 +59,21 @@ final class ChatFailureLog {
     }
 
     /**
+     * Records an agent-loop anomaly reported by the watchdog.
+     *
+     * <p>The report carries the thread dump and the wire bodies, so it is stored as the entry
+     * detail next to the device summary; the subtitle stays a short, scannable headline.</p>
+     *
+     * @param modelName model that was driving the turn; may be empty
+     * @param headline short anomaly name
+     * @param detail full diagnostic report
+     */
+    void recordLoopAnomaly(String modelName, String headline, String detail) {
+        record(title(modelName == null ? "" : modelName), headline,
+                summary.isEmpty() ? detail : detail + "\n\n" + summary);
+    }
+
+    /**
      * Appends one entry when a store is attached.
      *
      * @param title short headline naming the failure

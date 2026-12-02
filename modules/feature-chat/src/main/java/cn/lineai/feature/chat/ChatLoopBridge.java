@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import cn.lineai.core.kernel.error.DomainException;
 import cn.lineai.core.model.Message;
+import cn.lineai.engine.agent.loop.FinishReason;
 import cn.lineai.engine.agent.loop.TimelineEvent;
 import cn.lineai.tool.api.ToolCall;
 
@@ -55,8 +56,12 @@ final class ChatLoopBridge implements Consumer<TimelineEvent> {
         } else if (event instanceof TimelineEvent.ConfirmationRequired) {
             List<ToolCall> calls = ((TimelineEvent.ConfirmationRequired) event).calls;
             chat.events.post(() -> draft.requestConfirmation(calls));
+        } else if (event instanceof TimelineEvent.LoopStalled) {
+            TimelineEvent.LoopStalled stalled = (TimelineEvent.LoopStalled) event;
+            chat.events.post(() -> draft.loopStalled(stalled.headline, stalled.detail));
         } else if (event instanceof TimelineEvent.TurnFinished) {
-            chat.events.post(draft::finishTurn);
+            FinishReason reason = ((TimelineEvent.TurnFinished) event).reason;
+            chat.events.post(() -> draft.finishTurn(reason));
         } else if (event instanceof TimelineEvent.TurnFailed) {
             DomainException error = ((TimelineEvent.TurnFailed) event).error;
             chat.events.post(() -> draft.failTurn(error));

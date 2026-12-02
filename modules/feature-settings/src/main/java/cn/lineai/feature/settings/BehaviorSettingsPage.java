@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * <p>Every control dispatches a {@link SettingsAction.Change}; the page is stateless between
  * renders and reflects whatever the latest {@link SettingsState} says.</p>
  */
-public final class BehaviorSettingsPage extends SettingsPage {
+public final class BehaviorSettingsPage extends SettingsPage implements SettingsStateView {
     private final Consumer<SettingsAction> dispatch;
     private final List<Choice> tones = new ArrayList<>();
     private final PreferenceRow minimal;

@@ -4,10 +4,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Builds the chat system prompt from the packaged templates.
+ * Provides the frozen prompt text the chat loop sends as its system prompt.
  *
- * <p>Model identity, tone, session mode, learning context and summary sections are filled by the
- * caller; the templates tolerate empty optional sections.</p>
+ * <p>The system prompt is a single packaged asset with no placeholders: every request of a
+ * conversation carries byte-identical text, which is what lets the provider reuse its cached
+ * prefix and what keeps the cached prefix valid across turns. Everything that can vary (session
+ * switches, permission level, plan, memory, model identity) travels as a separate context message
+ * appended to the history instead, so a change there never rewrites the first token of the
+ * request.</p>
  */
 public final class SystemPromptAssembler {
 
@@ -23,124 +27,27 @@ public final class SystemPromptAssembler {
     }
 
     /**
-     * Assembles the system prompt with agent mode and empty optional sections.
+     * Returns the static system prompt sent with every chat request.
      *
-     * @param modelId technical model identifier
-     * @param modelName display name shown to the model
-     * @param provider provider display name
-     * @param protocol wire protocol label
-     * @param tone session tone; {@code "chat"} selects the chat tone template
-     * @return rendered system prompt
+     * <p>No runtime value is interpolated: the asset contains no placeholders, and a user-edited
+     * override is still one constant string for the whole conversation.</p>
+     *
+     * @return the frozen system prompt text
      */
-    public String assemble(String modelId, String modelName, String provider, String protocol,
-                           String tone) {
-        return assemble(modelId, modelName, provider, protocol, tone, "agent", "", "none", "none");
+    public String staticPrompt() {
+        return prompts.current(PromptId.SYSTEM_PROMPT);
     }
 
     /**
-     * Assembles the system prompt with empty learning context and tool lists.
+     * Returns the frozen minimal prompt used when minimal mode is enabled.
      *
-     * @param modelId technical model identifier
-     * @param modelName display name shown to the model
-     * @param provider provider display name
-     * @param protocol wire protocol label
-     * @param tone session tone; {@code "chat"} selects the chat tone template
-     * @param chatMode session mode selecting the mode template
-     * @return rendered system prompt
+     * <p>It is a second constant asset rather than an edit of {@link #staticPrompt()}; toggling
+     * minimal mode is a deliberate new prompt, not a per-turn variation.</p>
+     *
+     * @return the minimal system prompt text
      */
-    public String assemble(String modelId, String modelName, String provider, String protocol,
-                           String tone, String chatMode) {
-        return assemble(modelId, modelName, provider, protocol, tone, chatMode, "", "none", "none");
-    }
-
-    /**
-     * Assembles the system prompt with default tool lists.
-     *
-     * @param modelId technical model identifier
-     * @param modelName display name shown to the model
-     * @param provider provider display name
-     * @param protocol wire protocol label
-     * @param tone session tone; {@code "chat"} selects the chat tone template
-     * @param chatMode session mode selecting the mode template
-     * @param learningContext pre-rendered learning context section, may be empty
-     * @return rendered system prompt
-     */
-    public String assemble(String modelId, String modelName, String provider, String protocol,
-                           String tone, String chatMode, String learningContext) {
-        return assemble(modelId, modelName, provider, protocol, tone, chatMode, learningContext,
-                "none", "none");
-    }
-
-    /**
-     * Assembles the full system prompt.
-     *
-     * @param modelId technical model identifier
-     * @param modelName display name shown to the model
-     * @param provider provider display name
-     * @param protocol wire protocol label
-     * @param tone session tone; {@code "chat"} selects the chat tone template
-     * @param chatMode session mode selecting the mode template
-     * @param learningContext pre-rendered learning context section, may be empty
-     * @param modeToolsAllowed comma-separated tool names allowed by the permission mode; empty
-     *        together with {@code modeToolsBlocked} means tools arrive natively in the request
-     * @param modeToolsBlocked comma-separated tool names denied by the permission mode
-     * @return rendered system prompt
-     */
-    public String assemble(String modelId, String modelName, String provider, String protocol,
-                           String tone, String chatMode, String learningContext,
-                           String modeToolsAllowed, String modeToolsBlocked) {
-        String toneContext = prompts.current("chat".equals(tone)
-                ? PromptId.TONE_CHAT : PromptId.TONE_CODING);
-        Map<String, String> identity = new LinkedHashMap<>();
-        identity.put("MODEL_ID", safe(modelId));
-        identity.put("MODEL_NAME", safe(modelName));
-        identity.put("MODEL_PROVIDER", safe(provider));
-        identity.put("MODEL_PROTOCOL", safe(protocol));
-        String modelIdentity = PromptRenderer.render(PromptId.MODEL_IDENTITY,
-                prompts.current(PromptId.MODEL_IDENTITY), identity);
-        Map<String, String> modeValues = new LinkedHashMap<>();
-        modeValues.put("MODE_TOOLS_ALLOWED", safe(modeToolsAllowed));
-        modeValues.put("MODE_TOOLS_BLOCKED", safe(modeToolsBlocked));
-        String modeContext = PromptRenderer.render(modePrompt(chatMode),
-                prompts.current(modePrompt(chatMode)), modeValues);
-        // Empty allowed AND blocked lists mean the model received the tools natively in the
-        // request's tools field - the prompt carries no tool names at all.
-        String allowed = safe(modeToolsAllowed);
-        String blocked = safe(modeToolsBlocked);
-        String toolContext = allowed.isEmpty() && blocked.isEmpty() ? ""
-                : "## Available tools\nOnly these tools are injected for this request "
-                + "(parameter protocol and constraints are in the tool definitions): "
-                + (allowed.isEmpty() ? "none" : allowed)
-                + (blocked.isEmpty() ? ""
-                : "\nTools denied by the current permission mode: " + blocked);
-        Map<String, String> contexts = new LinkedHashMap<>();
-        contexts.put("TOOLS_CONTEXT", toolContext);
-        contexts.put("TONE_CONTEXT", toneContext);
-        contexts.put("CHAT_MODE_CONTEXT", modeContext);
-        contexts.put("WORK_DIRECTORY_CONTEXT", "");
-        contexts.put("LEARNING_CONTEXT", safe(learningContext));
-        contexts.put("MODEL_IDENTITY", modelIdentity);
-        contexts.put("TODO_STATE", "");
-        return PromptRenderer.render(PromptId.SYSTEM_PROMPT,
-                prompts.current(PromptId.SYSTEM_PROMPT), contexts);
-    }
-
-    /**
-     * Builds the minimal-mode prompt; custom sections are skipped by the caller.
-     *
-     * <p>The template declares no placeholders, so the appended tool list below is the only
-     * tool-name surface; native-tools models render the bare template untouched.</p>
-     *
-     * @param toolNames comma-separated tool names, appended after the template when present
-     * @return rendered minimal prompt
-     */
-    public String minimal(String toolNames) {
-        // The template declares no placeholders: the prompt-name fallback below is the only
-        // tool-name surface, and native-tools models render the bare template untouched.
-        String rendered = PromptRenderer.render(PromptId.MINIMAL_PROMPT,
-                prompts.current(PromptId.MINIMAL_PROMPT), new LinkedHashMap<String, String>());
-        String names = safe(toolNames);
-        return names.isEmpty() ? rendered : rendered + "\n\nTools: " + names;
+    public String minimalPrompt() {
+        return prompts.current(PromptId.MINIMAL_PROMPT);
     }
 
     /**
@@ -153,7 +60,7 @@ public final class SystemPromptAssembler {
     }
 
     /**
-     * Wraps a stored compaction summary with the editable provider-facing prefix.
+     * Wraps a stored compaction summary with the provider-facing prefix.
      *
      * @param summary stored compaction summary text
      * @return rendered summary wrapped in its prefix
@@ -163,14 +70,6 @@ public final class SystemPromptAssembler {
         values.put("SUMMARY", safe(summary));
         return PromptRenderer.render(PromptId.CONTEXT_COMPACTION_SUMMARY_PREFIX,
                 prompts.current(PromptId.CONTEXT_COMPACTION_SUMMARY_PREFIX), values);
-    }
-
-    /** Selects the session-mode template; unknown modes fall back to agent mode. */
-    private static PromptId modePrompt(String mode) {
-        if ("chat".equals(mode)) return PromptId.CHAT_MODE_CHAT;
-        if ("plan".equals(mode)) return PromptId.CHAT_MODE_PLAN;
-        if ("control".equals(mode)) return PromptId.CHAT_MODE_CONTROL;
-        return PromptId.CHAT_MODE_AGENT;
     }
 
     /** Null-safe pass-through that maps null to the empty string. */

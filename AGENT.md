@@ -54,18 +54,30 @@ conversations only. Stores are synchronous; callers use `Scheduler.io`. `Setting
 
 `ChatController` drives `ToolLoopEngine` (stream → tool batch → stream ...). Assistant tool calls
 are persisted in `message_tool_calls`, TOOL results as messages (optionally with image blocks).
-`ChatState` exposes pending approvals; `ChatScreenView` renders the approval panel. The composer attaches images and arbitrary files; FILE blocks persist their text and `Message.wireText()` injects them into model requests while user rows show file chips. Permission
-modes (`auto`/`confirm`/`readonly`) and session modes (`chat`/`plan`/`agent`/`control`) both filter
-the tool catalog. MCP tools come from `tools/list` and always require approval; approval decisions
-live in feature-chat's `ApprovalPolicy`. Context compaction summarizes older messages at 80% of the
-model context, or 50% when soft compaction is enabled; the tail boundary never opens on a TOOL row.
+`ChatState` exposes pending approvals; `ChatScreenView` renders the approval panel. The composer attaches images and arbitrary files; FILE blocks persist their text and `Message.wireText()` injects them into model requests while user rows show file chips. Session
+behaviour is three independent switches (chat, plan, phone control) plus one exclusive permission
+mode (`auto`/`confirm`/`readonly`); read-only permission rules out phone control. The tool catalog
+is constant in every mode: switches and permissions are enforced per call by `ToolModes.denyReason`
+through the engine's `ToolGate`, never by dropping declarations, so the request prefix stays
+cacheable. The chat system prompt is one frozen asset with no placeholders; everything that varies
+(switches, permission, plan, memory, workspace guidance) travels as a durable `<context>` user
+message that `ChatContext` re-emits only when its text changes. MCP tools come from `tools/list` and
+always require approval; approval decisions live in feature-chat's `ApprovalPolicy`. Context
+compaction replaces the oldest range with one summary at 80% of the model context (50% with soft
+compaction), moves a persisted boundary once per compaction, and keeps a quarter-window tail; the
+tail never opens on a TOOL row, and an unchanged history is never summarized twice. A turn ending
+with unfinished TODO items re-wakes the agent (at most twice per user message) through a durable
+check message. Provider prompt caching is explicit: Anthropic requests carry ephemeral
+`cache_control` breakpoints on the system prompt, the last tool and the last message block, and
+OpenAI-compatible/Codex requests carry the conversation id as `prompt_cache_key`.
 Reasoning levels are per model (`ModelConfig.reasoningLevels`, selected through the
 `model.<configId>.reasoning` setting); the engine records per-request token usage, TTFT and stream
 duration on the assistant row, `TurnAssembler` aggregates them into the per-turn stats line, and
 the old context-usage sheet is the session statistics sheet.
-Minimal mode uses a one-sentence role prompt and skips extension, skill and learning sections;
-learning mode injects memories, recent conversation titles, enabled skills and skill paths through
-feature-chat's `LearningContextProvider`. Thinking scroll/auto-expand and process auto-expand
+Minimal mode swaps in a frozen one-sentence role prompt; learning mode injects memories, recent
+conversation titles, enabled skills and skill paths through feature-chat's
+`LearningContextProvider`, and those sections are part of the context message, never the system
+prompt. Thinking scroll/auto-expand and process auto-expand
 preferences are applied by `MessageRow`/`ProcessPanel`/`toolcall/ToolCallCardView` without
 recreating views (auto-expand resolves the initial open state of incoming blocks only); per-step
 thinking (`ai.stepThinking`) instead changes the assembled process items, so `TimelineView`

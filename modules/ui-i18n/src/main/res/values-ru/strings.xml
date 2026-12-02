@@ -1858,4 +1858,18 @@
     <string name="update_up_to_date">Установлена последняя версия</string>
     <string name="screen_terminal_provider_download">Скачать расширение</string>
     <string name="screen_terminal_provider_download_desc">Открыть страницу релизов LineCode Terminal Extension</string>
+
+    <string name="settings_row_notification_title">Уведомления</string>
+    <string name="settings_row_notification_desc">Оповещения о завершении, прерывании и подтверждении задачи</string>
+    <string name="screen_notification_title">Уведомления</string>
+    <string name="screen_notification_section_events">События задачи</string>
+    <string name="screen_notification_complete_label">Уведомлять о завершении задачи</string>
+    <string name="screen_notification_complete_desc">Отправлять одно уведомление, когда ассистент завершает задачу.</string>
+    <string name="screen_notification_interrupted_label">Уведомлять о прерывании задачи</string>
+    <string name="screen_notification_interrupted_desc">Отправлять одно уведомление при сбое, остановке задачи или исчерпании лимита инструментов.</string>
+    <string name="screen_notification_confirmation_label">Уведомлять о необходимости подтверждения</string>
+    <string name="screen_notification_confirmation_desc">Отправлять одно уведомление, когда задача ждёт подтверждения инструментов.</string>
+    <string name="screen_notification_section_system">Система</string>
+    <string name="screen_notification_permission_label">Разрешение на уведомления</string>
+    <string name="screen_notification_permission_desc">Откройте настройки Android, чтобы разрешить или настроить уведомления.</string>
 </resources>

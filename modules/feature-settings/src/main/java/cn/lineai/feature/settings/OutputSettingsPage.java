@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * Output settings screen: conversation expansion, code wrapping, browser choice, and a live
  * markdown preview that reflects the wrap setting.
  */
-public final class OutputSettingsPage extends SettingsPage {
+public final class OutputSettingsPage extends SettingsPage implements SettingsStateView {
     private final PreferenceRow process;
     private final PreferenceRow wrap;
     private final PreferenceRow builtin;

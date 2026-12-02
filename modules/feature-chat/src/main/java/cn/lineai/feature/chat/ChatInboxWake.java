@@ -8,6 +8,7 @@ import cn.lineai.core.model.Message;
 import cn.lineai.core.model.ModelConfig;
 import cn.lineai.core.model.Role;
 import cn.lineai.tool.api.RuntimeEvent;
+import cn.lineai.tool.api.ToolRegistry;
 
 /**
  * Idle wake for the chat loop: when the runtime inbox holds events after the last turn
@@ -35,14 +36,16 @@ final class ChatInboxWake {
             if (events.isEmpty() || chat.conversationId.isEmpty()) {
                 return;
             }
+            final String target = chat.conversationId;
+            List<Message> loaded = chat.messages.load(target);
+            long now = chat.clock.nowMs();
             StringBuilder body = new StringBuilder("(runtime event notice - not from the user)\n");
             for (RuntimeEvent event : events) {
                 body.append("- ").append(event.noticeText()).append('\n');
             }
-            long now = chat.clock.nowMs();
             Message notice = Message.builder()
                     .id(cn.lineai.core.kernel.util.Ids.prefixed("msg"))
-                    .conversationId(chat.conversationId)
+                    .conversationId(target)
                     .seq(chat.seq++)
                     .role(Role.USER)
                     .visibility(Message.Visibility.HIDDEN)
@@ -51,18 +54,17 @@ final class ChatInboxWake {
                     .times(now, now)
                     .build();
             chat.messages.append(notice);
-            List<Message> loaded = chat.messages.load(chat.conversationId);
+            loaded.add(notice);
             boolean softCompaction = Boolean.parseBoolean(
                     chat.settings.get(cn.lineai.core.model.UiPreferences.Field.SOFT_COMPACTION.key,
                             "true"));
             final ContextCompactor.Result context = ContextCompactor.prepare(model, chat.models,
-                    chat.settings, chat.conversationId, loaded, softCompaction,
+                    chat.settings, target, loaded, softCompaction,
                     chat.prompts.compactionTemplate(), new cn.lineai.engine.ai.ModelProbe()::complete);
-            final String summarySection = chat.prompts == null || context.summary.isEmpty()
-                    ? "" : chat.prompts.summary(context.summary);
-            final String target = chat.conversationId;
-            chat.events.post(() -> chat.beginGeneration(notice, context.history, summarySection,
-                    model, generation, target));
+            ChatContext.injectIfChanged(chat, model, target,
+                    ToolModes.catalog(chat.toolCatalog, model), context.history);
+            chat.events.post(() -> chat.beginGeneration(notice, context.history, model, generation,
+                    target));
         });
     }
 

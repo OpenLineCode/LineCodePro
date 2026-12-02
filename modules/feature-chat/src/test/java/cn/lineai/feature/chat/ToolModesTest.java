@@ -1,23 +1,49 @@
 package cn.lineai.feature.chat;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.json.JSONObject;
 
+import cn.lineai.core.model.ChatMode;
+import cn.lineai.data.api.SettingsStore;
 import cn.lineai.tool.api.Tool;
 import cn.lineai.tool.api.ToolContext;
-import cn.lineai.tool.api.ToolIcon;
 import cn.lineai.tool.api.ToolKind;
-import cn.lineai.tool.api.ToolPresentation;
-import cn.lineai.tool.api.ToolRegistry;
 import cn.lineai.tool.api.ToolResult;
 
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class ToolModesTest {
+
+    private final Map<String, String> values = new HashMap<>();
+
+    private SettingsStore settings() {
+        return new SettingsStore() {
+            public String get(String key, String fallback) {
+                return values.containsKey(key) ? values.get(key) : fallback;
+            }
+            public int getInt(String key, int fallback) {
+                String value = values.get(key);
+                if (value == null) return fallback;
+                try {
+                    return Integer.parseInt(value);
+                } catch (NumberFormatException error) {
+                    return fallback;
+                }
+            }
+            public void put(String key, String value) { values.put(key, value); }
+            public void remove(String key) { values.remove(key); }
+            public void invalidate() { }
+            public Map<String, String> all() { return values; }
+        };
+    }
 
     private Tool tool(String name, boolean mutating) {
         return new Tool() {
@@ -29,21 +55,6 @@ public class ToolModesTest {
                 return ToolResult.success("", "");
             }
         };
-    }
-
-    @Test public void normalizesUnknownModesToConfirm() {
-        assertEquals(ToolModes.CONFIRM, ToolModes.normalize(null));
-        assertEquals(ToolModes.CONFIRM, ToolModes.normalize("nonsense"));
-        assertEquals(ToolModes.AUTO, ToolModes.normalize("auto"));
-    }
-
-    @Test public void readonlyDropsMutatingTools() {
-        ToolRegistry source = new ToolRegistry()
-                .register(tool("read", false)).register(tool("write", true));
-        ToolRegistry filtered = ToolModes.filter(ToolModes.READONLY, source);
-        assertTrue(filtered.find("read") != null);
-        assertNull(filtered.find("write"));
-        assertEquals(1, filtered.all().size());
     }
 
     private Tool phone(String name) {
@@ -59,38 +70,88 @@ public class ToolModesTest {
         };
     }
 
-    @Test public void chatAndPlanDropMutatingAndPhoneTools() {
-        ToolRegistry source = new ToolRegistry().register(tool("read", false))
-                .register(tool("write", true)).register(phone("phone_click"));
-        ToolRegistry chat = ToolModes.filterChatMode("chat", source);
-        assertTrue(chat.find("read") != null);
-        assertNull(chat.find("write"));
-        assertNull(chat.find("phone_click"));
-        assertEquals(1, chat.all().size());
-        assertEquals(1, ToolModes.filterChatMode("plan", source).all().size());
+    @Test public void normalizesUnknownModesToConfirm() {
+        assertEquals(ToolModes.CONFIRM, ToolModes.normalize(null));
+        assertEquals(ToolModes.CONFIRM, ToolModes.normalize("nonsense"));
+        assertEquals(ToolModes.AUTO, ToolModes.normalize("auto"));
     }
 
-    @Test public void controlKeepsOnlyPhoneTools() {
-        ToolRegistry source = new ToolRegistry().register(tool("read", false))
-                .register(phone("phone_click"));
-        ToolRegistry control = ToolModes.filterChatMode("control", source);
-        assertTrue(control.find("phone_click") != null);
-        assertNull(control.find("read"));
-        assertEquals(1, control.all().size());
+    @Test public void legacySingleModeMigratesToSwitches() {
+        values.put(ToolModes.CHAT_MODE_KEY, ChatMode.PLAN);
+        SettingsStore settings = settings();
+        assertTrue(ToolModes.planEnabled(settings));
+        assertFalse(ToolModes.chatEnabled(settings));
+        assertFalse(ToolModes.controlEnabled(settings));
+        assertEquals("plan", ToolModes.summary(settings));
     }
 
-    @Test public void agentKeepsWorkspaceToolsButDropsPhoneTools() {
-        ToolRegistry source = new ToolRegistry().register(tool("write", true))
-                .register(phone("phone_click"));
-        ToolRegistry agent = ToolModes.filterChatMode("agent", source);
-        assertTrue(agent.find("write") != null);
-        assertNull(agent.find("phone_click"));
-        assertEquals(1, agent.all().size());
+    @Test public void switchesCombineInsteadOfReplacingEachOther() {
+        SettingsStore settings = settings();
+        ToolModes.setSwitch(settings, ToolModes.MODE_CHAT_KEY, true);
+        ToolModes.setSwitch(settings, ToolModes.MODE_PLAN_KEY, true);
+        assertTrue(ToolModes.chatEnabled(settings));
+        assertTrue(ToolModes.planEnabled(settings));
+        assertEquals("chat, plan", ToolModes.summary(settings));
     }
 
-    @Test public void otherModesKeepTheSameRegistry() {
-        ToolRegistry source = new ToolRegistry().register(tool("write", true));
-        assertSame(source, ToolModes.filter(ToolModes.CONFIRM, source));
-        assertSame(source, ToolModes.filter(ToolModes.AUTO, source));
+    @Test public void readOnlyPermissionRulesOutPhoneControl() {
+        SettingsStore settings = settings();
+        ToolModes.setSwitch(settings, ToolModes.MODE_CONTROL_KEY, true);
+        assertTrue(ToolModes.controlEnabled(settings));
+        ToolModes.setMode(settings, ToolModes.READONLY);
+        assertFalse(ToolModes.controlEnabled(settings));
+        assertEquals("false", values.get(ToolModes.MODE_CONTROL_KEY));
+    }
+
+    @Test public void enablingControlWhileReadOnlyRestoresConfirmation() {
+        SettingsStore settings = settings();
+        ToolModes.setMode(settings, ToolModes.READONLY);
+        ToolModes.setSwitch(settings, ToolModes.MODE_CONTROL_KEY, true);
+        assertEquals(ToolModes.CONFIRM, ToolModes.mode(settings));
+        assertTrue(ToolModes.controlEnabled(settings));
+    }
+
+    @Test public void chatSwitchRefusesMutatingCalls() {
+        SettingsStore settings = settings();
+        ToolModes.setSwitch(settings, ToolModes.MODE_CHAT_KEY, true);
+        assertNotNull(ToolModes.denyReason(settings, tool("write_file", true)));
+        assertNull(ToolModes.denyReason(settings, tool("read_file", false)));
+    }
+
+    @Test public void phoneToolsNeedTheControlSwitch() {
+        SettingsStore settings = settings();
+        assertNotNull(ToolModes.denyReason(settings, phone("phone_click")));
+        ToolModes.setSwitch(settings, ToolModes.MODE_CONTROL_KEY, true);
+        assertNull(ToolModes.denyReason(settings, phone("phone_click")));
+        assertNull(ToolModes.denyReason(settings, tool("write_file", true)));
+    }
+
+    @Test public void chatSwitchKeepsPhoneControlUsable() {
+        SettingsStore settings = settings();
+        ToolModes.setSwitch(settings, ToolModes.MODE_CHAT_KEY, true);
+        ToolModes.setSwitch(settings, ToolModes.MODE_CONTROL_KEY, true);
+        assertNull(ToolModes.denyReason(settings, phone("phone_click")));
+        assertNotNull(ToolModes.denyReason(settings, tool("write_file", true)));
+    }
+
+    @Test public void readOnlyPermissionRefusesMutatingCalls() {
+        SettingsStore settings = settings();
+        ToolModes.setMode(settings, ToolModes.READONLY);
+        assertNotNull(ToolModes.denyReason(settings, tool("write_file", true)));
+        assertNull(ToolModes.denyReason(settings, tool("read_file", false)));
+    }
+
+    @Test public void slashCommandsToggleTheSameSwitches() {
+        SettingsStore settings = settings();
+        ToolModes.applyModeCommand(settings, ChatMode.PLAN);
+        assertTrue(ToolModes.planEnabled(settings));
+        ToolModes.applyModeCommand(settings, ChatMode.PLAN);
+        assertFalse(ToolModes.planEnabled(settings));
+        ToolModes.applyModeCommand(settings, ChatMode.CHAT);
+        ToolModes.applyModeCommand(settings, ChatMode.PLAN);
+        ToolModes.applyModeCommand(settings, ChatMode.AGENT);
+        assertFalse(ToolModes.chatEnabled(settings));
+        assertFalse(ToolModes.planEnabled(settings));
+        assertFalse(ToolModes.controlEnabled(settings));
     }
 }

@@ -13,10 +13,8 @@ import java.util.List;
  */
 public enum PromptId {
 
-    /** Top-level chat system prompt, assembled from the context sections below. */
-    SYSTEM_PROMPT("systemPrompt", "system-prompt-template.txt", "TOOLS_CONTEXT", "TONE_CONTEXT",
-            "CHAT_MODE_CONTEXT", "WORK_DIRECTORY_CONTEXT", "LEARNING_CONTEXT", "MODEL_IDENTITY",
-            "TODO_STATE"),
+    /** Frozen chat system prompt: no placeholders, identical on every request. */
+    SYSTEM_PROMPT("systemPrompt", "system-prompt-template.txt"),
     /** Working-directory facts block injected into the system prompt. */
     WORK_DIRECTORY("workDirectory", "work-directory-template.txt", "HOME_PATH", "LINECODE_ROOT",
             "GLOBAL_SKILLS_ROOT", "WORKSPACE_PRIVATE_ROOT", "WORKSPACE_SKILLS_ROOT"),

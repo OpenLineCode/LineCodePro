@@ -28,7 +28,10 @@ public final class UiPreferences {
         TRUST_EXTENSION_SIGNATURES("security.trustExtensionSignatures", "false", "true"),
         KEEP_ALIVE_WAKE_LOCK("keepAlive.wakeLock", "false", "true"),
         KEEP_ALIVE_FOREGROUND("keepAlive.foreground", "false", "true"),
-        KEEP_ALIVE_FAKE_AUDIO("keepAlive.fakeAudio", "false", "true");
+        KEEP_ALIVE_FAKE_AUDIO("keepAlive.fakeAudio", "false", "true"),
+        NOTIFY_TASK_COMPLETE("notify.taskComplete", "false", "true"),
+        NOTIFY_TASK_INTERRUPTED("notify.taskInterrupted", "false", "true"),
+        NOTIFY_NEEDS_CONFIRMATION("notify.needsConfirmation", "false", "true");
 
         public final String key;
         public final String fallback;
@@ -144,6 +147,12 @@ public final class UiPreferences {
     public boolean keepAliveForeground() { return booleanOf(Field.KEEP_ALIVE_FOREGROUND); }
     /** Returns whether the silent-audio keep-alive strategy is enabled. */
     public boolean keepAliveFakeAudio() { return booleanOf(Field.KEEP_ALIVE_FAKE_AUDIO); }
+    /** Returns whether a notification is sent when a task completes. */
+    public boolean notifyTaskComplete() { return booleanOf(Field.NOTIFY_TASK_COMPLETE); }
+    /** Returns whether a notification is sent when a task is interrupted. */
+    public boolean notifyTaskInterrupted() { return booleanOf(Field.NOTIFY_TASK_INTERRUPTED); }
+    /** Returns whether a notification is sent when a task waits for confirmation. */
+    public boolean notifyNeedsConfirmation() { return booleanOf(Field.NOTIFY_NEEDS_CONFIRMATION); }
 
     /** Interprets the stored value of {@code field} as a boolean. */
     private boolean booleanOf(Field field) {

@@ -43,10 +43,10 @@ public interface ChatScreenHost {
     /** Opens the context-usage sheet. */
     void onContextUsage();
 
-    /** Opens the chat-mode picker. */
+    /** Opens the session-switch picker. */
     void onChatMode();
 
-    /** Applies a chat mode typed as a slash command. */
+    /** Toggles the switch named by a slash command ({@code /chat}, {@code /plan}, {@code /control}). */
     void setChatMode(String mode);
 
     /** Opens a workspace file selected in the drawer tree. */

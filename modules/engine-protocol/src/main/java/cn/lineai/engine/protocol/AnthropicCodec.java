@@ -47,8 +47,19 @@ public final class AnthropicCodec {
                     ? Math.max(4096, request.maxTokens)
                     : thinking ? Math.max(4096, budget + 1024) : 4096);
             body.put("stream", true);
-            if (!request.systemPrompt.isEmpty()) body.put("system", request.systemPrompt);
-            body.put("messages", messages(request));
+            // Prompt caching is opt-in on the Messages API: without an explicit ephemeral
+            // breakpoint nothing is cached at all. The stable head of every request is the tool
+            // block and the system prompt, so both get a breakpoint, and one more marks the end
+            // of the replayed history so the next turn can reuse everything before it.
+            if (!request.systemPrompt.isEmpty()) {
+                body.put("system", new JSONArray().put(new JSONObject()
+                        .put("type", "text")
+                        .put("text", request.systemPrompt)
+                        .put("cache_control", cacheControl())));
+            }
+            JSONArray messages = messages(request);
+            markLastMessageCache(messages);
+            body.put("messages", messages);
             if (!request.tools.isEmpty()) {
                 JSONArray tools = new JSONArray();
                 for (ToolSchema tool : request.tools) {
@@ -57,12 +68,49 @@ public final class AnthropicCodec {
                             .put("description", tool.description)
                             .put("input_schema", new JSONObject(tool.parametersJson)));
                 }
+                tools.getJSONObject(tools.length() - 1).put("cache_control", cacheControl());
                 body.put("tools", tools);
             }
             applyReasoning(body, request.modelId, reasoning, adaptive, thinking);
             return body.toString();
         } catch (JSONException error) {
             throw new IllegalStateException("Cannot build Anthropic request", error);
+        }
+    }
+
+    /** One ephemeral cache breakpoint; a fresh object per marker keeps the body immutable. */
+    private static JSONObject cacheControl() {
+        return new JSONObject().put("type", "ephemeral");
+    }
+
+    /**
+     * Marks the trailing content block of the replayed history as a cache breakpoint.
+     *
+     * <p>The next turn replays the same history and only appends after it, so everything up to
+     * this marker is served from the provider cache. String content is expanded into a text
+     * block because only block arrays accept {@code cache_control}.</p>
+     */
+    private static void markLastMessageCache(JSONArray messages) throws JSONException {
+        if (messages.length() == 0) return;
+        JSONObject last = messages.optJSONObject(messages.length() - 1);
+        if (last == null) return;
+        String role = last.optString("role");
+        if (!"user".equals(role) && !"assistant".equals(role)) return;
+        Object content = last.opt("content");
+        if (content instanceof JSONArray) {
+            JSONArray blocks = (JSONArray) content;
+            if (blocks.length() == 0) return;
+            JSONObject block = blocks.optJSONObject(blocks.length() - 1);
+            if (block == null) return;
+            String type = block.optString("type");
+            if ("text".equals(type) || "image".equals(type) || "tool_result".equals(type)) {
+                block.put("cache_control", cacheControl());
+            }
+        } else if (content instanceof String && !((String) content).isEmpty()) {
+            last.put("content", new JSONArray().put(new JSONObject()
+                    .put("type", "text")
+                    .put("text", content)
+                    .put("cache_control", cacheControl())));
         }
     }
 
@@ -166,7 +214,13 @@ public final class AnthropicCodec {
                     }
                     for (String image : images) {
                         String data = ImageData.base64(image);
-                        if (data.isEmpty()) continue;
+                        if (data.isEmpty()) {
+                            // Keep one block per attachment: dropping it would silently rewrite
+                            // an earlier message of the prefix when a file disappears.
+                            content.put(new JSONObject().put("type", "text")
+                                    .put("text", "[image unavailable]"));
+                            continue;
+                        }
                         content.put(new JSONObject().put("type", "image")
                                 .put("source", new JSONObject()
                                         .put("type", "base64")

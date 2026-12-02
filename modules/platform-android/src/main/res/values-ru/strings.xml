@@ -6,4 +6,12 @@
     <string name="keep_alive_notification_title">Уведомление фонового удержания задачи кодинга LineCode</string>
     <string name="workspace_provider_open_title">Рабочее пространство LineCode</string>
     <string name="workspace_provider_open_failed">Не удалось открыть папку рабочего пространства</string>
+    <string name="notification_task_channel_name">Уведомления о задачах</string>
+    <string name="notification_task_channel_desc">Напоминания о завершении, прерывании или необходимости подтверждения.</string>
+    <string name="notification_task_completed_title">Задача завершена</string>
+    <string name="notification_task_completed_text">Задача завершена. Нажмите, чтобы посмотреть результат.</string>
+    <string name="notification_task_interrupted_title">Задача прервана</string>
+    <string name="notification_task_interrupted_text">Задача остановилась до завершения. Нажмите, чтобы открыть диалог.</string>
+    <string name="notification_task_confirmation_title">Требуется подтверждение</string>
+    <string name="notification_task_confirmation_text">Задача ожидает вашего подтверждения. Нажмите, чтобы продолжить.</string>
 </resources>
