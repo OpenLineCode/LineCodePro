@@ -60,7 +60,7 @@ public final class ChatController {
     final Scheduler scheduler;
     final Clock clock;
     final SystemPromptAssembler prompts;
-    private final ToolCatalog toolCatalog;
+    final ToolCatalog toolCatalog;
     final ToolContext toolContext;
     private ToolRegistry activeTools;
     final PromptExtensions extensions;
@@ -81,7 +81,7 @@ public final class ChatController {
     int viewedSeq;
     ToolLoopEngine engine;
     /** Agent view marker: non-empty when this controller drives a sub agent conversation. */
-    private String agentId = "";
+    String agentId = "";
     /** True when this controller drives a transient (not messageable) sub agent. */
     private boolean transientAgent;
     /** System prompt override for sub agent views; null assembles the standard prompt. */
@@ -91,8 +91,11 @@ public final class ChatController {
     /** Routes an approval decision to the owning sub agents. */
     private java.util.function.Consumer<Boolean> subApprovalDecision;
     private Runnable modelMissingHandler;
+    final ChatTaskNotifications taskNotifications = new ChatTaskNotifications(() -> !agentId.isEmpty());
     ChatTurnPipeline pipeline;
     int seq;
+    /** Consecutive automatic TODO wake-ups since the user last spoke. */
+    int todoWakeCount;
     volatile int generationSeq;
     volatile boolean starting;
     boolean started;
@@ -133,6 +136,9 @@ public final class ChatController {
     public void setModelMissingHandler(Runnable handler) {
         this.modelMissingHandler = handler;
     }
+
+    /** Attaches the platform notification sink; null leaves notifications disabled. */
+    public void setTaskNotifier(cn.lineai.core.service.TaskNotifier sink) { taskNotifications.attach(sink); }
 
     /** Callback invoked when a send finds no configured model. */
     Runnable getModelMissingHandler() {
@@ -284,6 +290,8 @@ public final class ChatController {
             conversationId = created.id;
             seq = 1;
         }
+        List<Message> loaded = messages.load(target);
+        todoWakeCount = 0;
         Message.Builder userBuilder = Message.builder()
                 .id(Ids.prefixed("msg"))
                 .conversationId(target)
@@ -297,23 +305,21 @@ public final class ChatController {
         ChatTurnConfig.addAttachments(userBuilder, images, files);
         Message user = userBuilder.build();
         messages.append(user);
-
-        List<Message> loaded = messages.load(target);
+        loaded.add(user);
         boolean softCompaction = Boolean.parseBoolean(
                 settings.get(UiPreferences.Field.SOFT_COMPACTION.key, "true"));
         final ContextCompactor.Result context = ContextCompactor.prepare(model, models,
                 settings, target, loaded, softCompaction, prompts.compactionTemplate(),
                 new ModelProbe()::complete);
-        final List<Message> history = context.history;
-        final String summarySection = prompts == null || context.summary.isEmpty()
-                ? "" : prompts.summary(context.summary);
+        // Injected after compaction so the snapshot is never swallowed by the summarized range.
+        ChatContext.injectIfChanged(this, model, target, ToolModes.catalog(toolCatalog, model),
+                context.history);
         final String conversation = target;
-        events.post(() -> beginGeneration(user, history, summarySection, model, generation,
-                conversation));
+        events.post(() -> beginGeneration(user, context.history, model, generation, conversation));
     }
 
     /** Runs on the event queue: publishes the user row and starts the loop in one ordered step. */
-    void beginGeneration(Message user, List<Message> history, String summarySection,
+    void beginGeneration(Message user, List<Message> history,
                                  ModelConfig model, int generation, String conversation) {
         starting = false;
         if (generation != generationSeq) {
@@ -329,10 +335,7 @@ public final class ChatController {
                 .revision(System.nanoTime())
                 .build();
         publish(building);
-
-        ToolRegistry registry = ToolModes.filterChatMode(ToolModes.chatMode(settings),
-                ToolModes.filter(ToolModes.mode(settings), model.toolCallLimit == 0
-                        ? new ToolRegistry() : toolCatalog.registry()));
+        ToolRegistry registry = ToolModes.catalog(toolCatalog, model);
         activeTools = registry;
         final ToolLoopEngine loop = new ToolLoopEngine(client, registry, toolContext,
                 scheduler, model.toolCallLimit);
@@ -340,12 +343,11 @@ public final class ChatController {
         engine = loop;
         String systemPrompt = agentSystemPrompt != null
                 ? agentSystemPrompt
-                : ChatTurnConfig.systemPrompt(prompts, settings, model,
-                        extensions == null ? "" : extensions.section(), summarySection,
-                        extensions == null ? "" : extensions.learningSection(),
-                        registry, toolCatalog.registry());
+                : Boolean.parseBoolean(settings.get(UiPreferences.Field.MINIMAL_MODE.key, "false"))
+                        ? prompts.minimalPrompt() : prompts.staticPrompt();
         loop.start(model, history, conversationId, systemPrompt,
-                ChatTurnConfig.reasoningSpec(settings, model));
+                ChatTurnConfig.reasoningSpec(settings, model),
+                tool -> ToolModes.denyReason(settings, tool));
     }
 
     /** Dropping the reference makes every late callback from the old loop stale and ignored. */
@@ -531,7 +533,7 @@ public final class ChatController {
         ChatState ready = snapshot.toBuilder().hasModel(hasModel)
                 .pendingApprovals(merged)
                 .project(settings.get(KEY_PROJECT_LABEL, ""))
-                .chatMode(ToolModes.chatMode(settings))
+                .chatMode(ToolModes.summary(settings))
                 .agentId(agentId)
                 .transientAgent(transientAgent)
                 .build();

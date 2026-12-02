@@ -29,13 +29,23 @@ public final class ToolLoopDecider {
         }
         if (event instanceof ToolLoopEvent.ConfirmAnswered) {
             if (!((ToolLoopEvent.ConfirmAnswered) event).allowed) {
-                return NextAction.of(state.finished(FinishReason.DENIED));
+                // A denied batch ends the turn like any other terminal reason; without the
+                // notification the UI keeps a streaming turn alive and every later send is
+                // dropped as busy.
+                return NextAction.of(state.finished(FinishReason.DENIED),
+                        new NextAction.NotifyFinished());
             }
             return NextAction.of(state.phase(LoopPhase.EXECUTING_TOOLS),
                     new NextAction.ExecuteTools());
         }
         if (event instanceof ToolLoopEvent.ToolsFinished) {
             return NextAction.of(state.phase(LoopPhase.AWAITING_MODEL), new NextAction.CallModel());
+        }
+        if (event instanceof ToolLoopEvent.Resume) {
+            if (state.phase == LoopPhase.AWAITING_MODEL) {
+                return NextAction.of(state, new NextAction.CallModel());
+            }
+            return NextAction.of(state);
         }
         return NextAction.of(state);
     }

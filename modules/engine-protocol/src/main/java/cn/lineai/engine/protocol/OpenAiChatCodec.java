@@ -37,6 +37,11 @@ public final class OpenAiChatCodec {
             JSONObject body = new JSONObject();
             body.put("model", request.modelId);
             body.put("stream", request.stream);
+            // Stable per-conversation routing key: gateways that shard prompt caches by key send
+            // every turn of one conversation to the same replica, so the prefix stays warm.
+            if (!request.conversationId.isEmpty()) {
+                body.put("prompt_cache_key", request.conversationId);
+            }
             body.put("temperature", (double) request.temperature);
             body.put("max_tokens", request.maxTokens);
             JSONArray messages = new JSONArray();
@@ -101,7 +106,10 @@ public final class OpenAiChatCodec {
             }
             for (String image : images) {
                 String url = ImageData.dataUrl(image);
-                if (url.isEmpty()) continue;
+                if (url.isEmpty()) {
+                    parts.put(new JSONObject().put("type", "text").put("text", "[image unavailable]"));
+                    continue;
+                }
                 parts.put(new JSONObject().put("type", "image_url")
                         .put("image_url", new JSONObject().put("url", url)));
             }

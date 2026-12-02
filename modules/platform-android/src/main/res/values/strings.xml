@@ -6,4 +6,12 @@
     <string name="keep_alive_notification_title">LineCode coding task background keep-alive notification</string>
     <string name="workspace_provider_open_title">LineCode workspace</string>
     <string name="workspace_provider_open_failed">Unable to open workspace folder</string>
+    <string name="notification_task_channel_name">Task notifications</string>
+    <string name="notification_task_channel_desc">Alerts when a task completes, stops or waits for confirmation.</string>
+    <string name="notification_task_completed_title">Task completed</string>
+    <string name="notification_task_completed_text">The task finished. Tap to view the result.</string>
+    <string name="notification_task_interrupted_title">Task interrupted</string>
+    <string name="notification_task_interrupted_text">The task stopped before finishing. Tap to check the conversation.</string>
+    <string name="notification_task_confirmation_title">Confirmation needed</string>
+    <string name="notification_task_confirmation_text">The task is waiting for your approval. Tap to continue.</string>
 </resources>

@@ -21,7 +21,7 @@ public final class SettingsHome extends SettingsPage {
     public enum Destination {
         TUTORIAL, MODELS, BEHAVIOR, MCP, TOOLS, EXTENSIONS, ADVANCED, SSH, TERMINAL_PROVIDERS,
         INPUT, THEME, OUTPUT, SECURITY, STORAGE, MEMORY, DATA, LOGS, KEEP_ALIVE, ABOUT,
-        STATS, WORKSPACE
+        STATS, WORKSPACE, NOTIFICATION
     }
 
     private final Consumer<Destination> navigate;
@@ -58,12 +58,13 @@ public final class SettingsHome extends SettingsPage {
                 new Item(Destination.BEHAVIOR, Icons.BRAIN, R.string.screen_llm_title, R.string.settings_row_llm_desc));
     }
 
-    /** Adds the chat input, output and theme destinations. */
+    /** Adds the chat input, output, theme and notification destinations. */
     private void chat() {
         group(R.string.screen_settings_section_chat,
                 new Item(Destination.INPUT, Icons.MESSAGE_SQUARE_TEXT, R.string.screen_input_title, R.string.settings_row_input_desc),
                 new Item(Destination.OUTPUT, Icons.MONITOR, R.string.settings_row_output_title, R.string.settings_row_output_desc),
-                new Item(Destination.THEME, Icons.PALETTE, R.string.settings_row_theme_title, R.string.settings_row_theme_desc));
+                new Item(Destination.THEME, Icons.PALETTE, R.string.settings_row_theme_title, R.string.settings_row_theme_desc),
+                new Item(Destination.NOTIFICATION, Icons.BELL, R.string.settings_row_notification_title, R.string.settings_row_notification_desc));
     }
 
     /** Adds the tool, MCP, extension, SSH, terminal provider and advanced destinations. */

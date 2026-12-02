@@ -242,7 +242,7 @@ public final class AppGraph implements AutoCloseable {
         this.appClock = clock;
         this.systemPromptAssembler = new SystemPromptAssembler(promptStore);
         this.promptExtensions = new DefaultPromptExtensions(agentExtensionStore::list,
-                skillStore::enabled, todoStore::items,
+                skillStore::enabled,
                 new LearningContextProvider(settingsStore, memoryStore, conversations,
                         skillStore, projectStore, promptStore, skillsRoot)::build);
         this.chat = new ChatController(conversations, messages, modelStore, settingsStore,
@@ -250,6 +250,8 @@ public final class AppGraph implements AutoCloseable {
                 toolCatalog, toolContext, promptExtensions);
         this.chat.setErrorLogStore(errorLogStore);
         this.chat.setDeviceSummary(AppGraphSupport.deviceSummary(context));
+        this.chat.setTaskNotifier(new cn.lineai.platform.AndroidTaskNotifier(context,
+                settingsStore));
         this.themePreferences = new cn.lineai.feature.settings.ThemePreferences(settingsStore, scheduler);
         this.theme = new ThemeController(themePreferences.initial(
                 AppGraphSupport.isNight(context)));

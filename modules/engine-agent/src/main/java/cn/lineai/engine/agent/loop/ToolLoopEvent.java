@@ -29,6 +29,15 @@ public interface ToolLoopEvent {
 
     final class ToolsFinished implements ToolLoopEvent { }
 
+    /**
+     * Re-arms a model call the loop should already have issued.
+     *
+     * <p>Only the watchdog dispatches it: the loop is a chain of dispatch hops, and a lost hop
+     * leaves it in {@link LoopPhase#AWAITING_MODEL} with no request in flight. Resuming is safe
+     * because no model call is running in that state.</p>
+     */
+    final class Resume implements ToolLoopEvent { }
+
     final class Cancel implements ToolLoopEvent { }
 
     final class Failed implements ToolLoopEvent {

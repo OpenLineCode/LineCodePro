@@ -42,8 +42,6 @@ import cn.lineai.feature.extensions.SkillHubPage;
 import cn.lineai.feature.extensions.SkillsExtensionsPage;
 import cn.lineai.feature.models.ModelScreens;
 import cn.lineai.feature.settings.AdvancedFeaturesPage;
-import cn.lineai.feature.settings.BehaviorSettingsPage;
-import cn.lineai.feature.settings.KeepAliveSettingsPage;
 import cn.lineai.feature.settings.McpPreferences;
 import cn.lineai.feature.settings.MemoryPage;
 import cn.lineai.feature.settings.PhoneControlPage;
@@ -58,16 +56,14 @@ import cn.lineai.feature.settings.ToolSettingsPage;
 import cn.lineai.feature.workspace.ChangesPage;
 import cn.lineai.feature.workspace.WorkspaceProjectsPage;
 import cn.lineai.feature.workspace.WorkspaceScreens;
-import cn.lineai.feature.settings.InputSettingsPage;
-import cn.lineai.feature.settings.OutputSettingsPage;
 import cn.lineai.core.service.SettingsAction;
-import cn.lineai.feature.settings.SecuritySettingsPage;
 import cn.lineai.feature.settings.DataSettingsPage;
 import cn.lineai.feature.settings.ErrorLogsPage;
 import cn.lineai.feature.settings.StorageManagementPage;
 import cn.lineai.feature.settings.SettingsHome;
 import cn.lineai.feature.settings.SettingsScreens;
 import cn.lineai.feature.settings.SettingsState;
+import cn.lineai.feature.settings.SettingsStateView;
 import cn.lineai.ui.i18n.R;
 import cn.lineai.ui.kit.Dialogs;
 import cn.lineai.ui.kit.Ui;
@@ -191,6 +187,7 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
             case SECURITY: navigation.push(SettingsScreens.SECURITY.key(Params.Empty.INSTANCE)); break;
             case ADVANCED: navigation.push(SettingsScreens.ADVANCED.key(Params.Empty.INSTANCE)); break;
             case KEEP_ALIVE: navigation.push(SettingsScreens.KEEP_ALIVE.key(Params.Empty.INSTANCE)); break;
+            case NOTIFICATION: navigation.push(SettingsScreens.NOTIFICATION.key(Params.Empty.INSTANCE)); break;
             case STORAGE: navigation.push(SettingsScreens.STORAGE.key(Params.Empty.INSTANCE)); break;
             case LOGS: navigation.push(SettingsScreens.ERROR_LOGS.key(Params.Empty.INSTANCE)); break;
             case DATA: navigation.push(SettingsScreens.DATA.key(Params.Empty.INSTANCE)); break;
@@ -212,11 +209,7 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
     private void settingsChanged(SettingsState state) {
         chat.preferences(state.values, this::openLink);
         screens.visit(view -> {
-            if (view instanceof InputSettingsPage) ((InputSettingsPage) view).render(state);
-            if (view instanceof OutputSettingsPage) ((OutputSettingsPage) view).render(state);
-            if (view instanceof BehaviorSettingsPage) ((BehaviorSettingsPage) view).render(state);
-            if (view instanceof SecuritySettingsPage) ((SecuritySettingsPage) view).render(state);
-            if (view instanceof KeepAliveSettingsPage) ((KeepAliveSettingsPage) view).render(state);
+            if (view instanceof SettingsStateView) ((SettingsStateView) view).render(state);
         });
         if (state.error != null && state.error != lastSettingsError) {
             Toast.makeText(this, state.loaded ? R.string.settings_save_failed : R.string.settings_load_failed, Toast.LENGTH_LONG).show();
@@ -583,7 +576,7 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
 
     /** Persists the chat mode and refreshes the chat model. */
     @Override public void setChatMode(String mode) {
-        cn.lineai.feature.chat.ToolModes.setChatMode(graph.settings(), mode);
+        cn.lineai.feature.chat.ToolModes.applyModeCommand(graph.settings(), mode);
         graph.chat().refreshModel();
     }
 

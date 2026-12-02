@@ -109,19 +109,15 @@ public class PromptCatalogTest {
         assertFalse(store.customized(PromptId.TONE_CODING));
     }
 
-    @Test public void assemblerRendersToneIdentityAndMode() {
+    @Test public void assemblerReturnsTheFrozenPrompt() {
         AssetPromptCatalog catalog = new AssetPromptCatalog(
                 path -> RuntimeEnvironment.getApplication().getAssets().open(path));
         SystemPromptAssembler assembler = new SystemPromptAssembler(
                 new PromptStore(catalog, PromptOverrides.none()));
-        String coding = assembler.assemble("deepseek-chat", "DeepSeek Chat", "custom",
-                "OPENAI_COMPATIBLE", "coding");
-        assertTrue(coding.contains("Communication Tone: Coding Mode"));
-        assertTrue(coding.contains("deepseek-chat"));
-        assertTrue(coding.contains("Current mode: Agent"));
-        assertFalse(coding.contains("{{"));
-        String chat = assembler.assemble("m", "M", "p", "ANTHROPIC_MESSAGES", "chat");
-        assertTrue(chat.contains("Communication Tone: Chat Mode"));
+        String prompt = assembler.staticPrompt();
+        assertFalse(prompt.contains("{{"));
+        assertTrue(prompt.contains("You are LineCode"));
+        assertEquals(prompt, assembler.staticPrompt());
     }
 
     static final class Memory implements PromptOverrides {

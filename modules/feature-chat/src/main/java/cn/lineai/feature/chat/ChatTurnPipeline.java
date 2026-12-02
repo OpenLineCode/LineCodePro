@@ -9,6 +9,7 @@ import cn.lineai.core.kernel.util.Ids;
 import cn.lineai.core.model.Message;
 import cn.lineai.core.model.ModelConfig;
 import cn.lineai.core.model.Role;
+import cn.lineai.engine.agent.loop.FinishReason;
 import cn.lineai.tool.api.ToolCall;
 import cn.lineai.tool.api.ToolResult;
 
@@ -224,10 +225,16 @@ final class ChatTurnPipeline {
                 .pendingApprovals(approvals)
                 .revision(System.nanoTime())
                 .build());
+        chat.taskNotifications.confirmation();
     }
 
-    /** Normal turn end: releases the engine, clears approvals and touches conversation metadata. */
-    void finishTurn() {
+    /**
+     * Normal turn end: releases the engine, clears approvals, touches conversation metadata and
+     * reports the outcome.
+     *
+     * @param reason how the loop ended; only {@link FinishReason#STOP} counts as completion
+     */
+    void finishTurn(FinishReason reason) {
         if (stale()) {
             return;
         }
@@ -238,6 +245,11 @@ final class ChatTurnPipeline {
                 .pendingApprovals(Collections.<ToolApprovalItem>emptyList())
                 .revision(System.nanoTime())
                 .build());
+        if (reason == FinishReason.STOP) {
+            chat.taskNotifications.completed(chat.generationSeq);
+        } else {
+            chat.taskNotifications.interrupted(chat.generationSeq);
+        }
         final String conversation = chat.conversationId;
         chat.writes.submit(() -> {
             chat.conversations.touch(conversation, chat.clock.nowMs(),
@@ -248,6 +260,19 @@ final class ChatTurnPipeline {
         // Runtime events may have queued while the model was finishing: a non-empty inbox
         // starts the next turn immediately instead of idling until the user types.
         chat.events.post(chat::wakeFromInbox);
+        if (reason == FinishReason.STOP) {
+            chat.events.post(() -> ChatTodoWake.wake(chat));
+        }
+    }
+
+    /**
+     * Records one watchdog report about a loop that stopped making progress.
+     *
+     * @param headline short anomaly name
+     * @param detail full diagnostic report (state, thread dump, request and response bodies)
+     */
+    void loopStalled(String headline, String detail) {
+        chat.failureLog.recordLoopAnomaly(chat.modelLabel(), headline, detail);
     }
 
     /**
@@ -263,6 +288,7 @@ final class ChatTurnPipeline {
         chat.events.post(chat::wakeFromInbox);
         chat.engine = null;
         pendingApprovals = new ArrayList<>();
+        chat.taskNotifications.interrupted(chat.generationSeq);
         String detail = ChatFailure.detail(error);
         // The transcript row and the toast keep the raw detail; the error log receives the
         // device, conversation, model and stack context needed to reproduce the failure.
@@ -304,6 +330,7 @@ final class ChatTurnPipeline {
         }
         chat.engine = null;
         pendingApprovals = new ArrayList<>();
+        chat.taskNotifications.interrupted(chat.generationSeq);
         chat.publish(chat.state.value().toBuilder()
                 .streaming(false)
                 .pendingApprovals(Collections.<ToolApprovalItem>emptyList())

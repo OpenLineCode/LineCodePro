@@ -178,6 +178,7 @@ public final class SettingsPageFactory {
         if (key.id() == SettingsScreens.ERROR_LOGS) return errorLogsPage();
         if (key.id() == SettingsScreens.STORAGE) return storagePage();
         if (key.id() == SettingsScreens.KEEP_ALIVE) return keepAlivePage();
+        if (key.id() == SettingsScreens.NOTIFICATION) return NotificationPageFactory.create(host);
         if (key.id() == SettingsScreens.ADVANCED) {
             return new AdvancedFeaturesPage(host.activity(), host.tokens(),
                     host.navigation()::back,

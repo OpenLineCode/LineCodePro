@@ -15,7 +15,7 @@ import cn.lineai.ui.tokens.Tokens;
 
 /** HTTP, browser-script and path-protection switches. */
 /** HTTP, browser-script and path-protection switches. */
-public final class SecuritySettingsPage extends SettingsPage {
+public final class SecuritySettingsPage extends SettingsPage implements SettingsStateView {
 
     private final PreferenceRow http;
     private final PreferenceRow javaScript;

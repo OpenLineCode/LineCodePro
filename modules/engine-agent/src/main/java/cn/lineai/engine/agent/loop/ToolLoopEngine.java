@@ -15,6 +15,7 @@ import cn.lineai.core.model.ModelConfig;
 import cn.lineai.core.model.Role;
 import cn.lineai.core.model.ToolCallRecord;
 import cn.lineai.engine.ai.ModelClient;
+import cn.lineai.engine.ai.ModelTrace;
 import cn.lineai.engine.protocol.ChatRequest;
 import cn.lineai.engine.protocol.ReasoningSpec;
 import cn.lineai.engine.protocol.StreamEvent;
@@ -53,6 +54,10 @@ public final class ToolLoopEngine implements Cancellable {
     private ReasoningSpec reasoning;
     private Cancellable generation;
     private StringBuilder text;
+    private final StringBuilder reasoningText = new StringBuilder();
+    private ToolGate gate;
+    private final LoopWatchdog watchdog;
+    private volatile String lastEvent = "";
     private boolean cancelled;
     private long requestStartedNanos;
     private long firstDeltaNanos;
@@ -67,6 +72,26 @@ public final class ToolLoopEngine implements Cancellable {
         this.toolContext = toolContext;
         this.scheduler = scheduler;
         this.observable = new Observable<>(ToolLoopState.idle(maxToolCalls));
+        this.watchdog = new LoopWatchdog(scheduler, new LoopWatchdog.Host() {
+            @Override public ToolLoopState state() { return observable.value(); }
+            @Override public boolean requestInFlight() { return generation != null; }
+            @Override public String diagnostics(long idleMs) { return ToolLoopEngine.this.diagnostics(idleMs); }
+            @Override public void restart() { dispatch(new ToolLoopEvent.Resume()); }
+            @Override public void fail(String reason) {
+                dispatch(new ToolLoopEvent.Failed(
+                        new DomainException(ErrorCode.UNKNOWN, reason)));
+            }
+            @Override public void stalled(String headline, String detail) {
+                emit(new TimelineEvent.LoopStalled(headline, detail));
+            }
+        });
+    }
+
+    /** Diagnostic report of the current loop, used by the watchdog and by batch failures. */
+    private String diagnostics(long idleMs) {
+        ModelTrace trace = client.trace();
+        return LoopReport.build(observable.value(), lastEvent, history.size(), idleMs,
+                trace == null ? null : trace.last());
     }
 
     public Observable<ToolLoopState> state() {
@@ -85,13 +110,39 @@ public final class ToolLoopEngine implements Cancellable {
         listener = value;
     }
 
+    /**
+     * Starts one turn without a tool gate; every declared tool is executable.
+     *
+     * @param model selected model
+     * @param history derived history to replay
+     * @param conversationId stable conversation identity used as the cache routing key
+     * @param systemPrompt static system prompt
+     * @param reasoning reasoning behaviour of this turn
+     */
     public void start(ModelConfig model, List<Message> history, String conversationId,
                       String systemPrompt, ReasoningSpec reasoning) {
+        start(model, history, conversationId, systemPrompt, reasoning, null);
+    }
+
+    /**
+     * Starts one turn with an admission gate for tools the current session mode forbids.
+     *
+     * @param model selected model
+     * @param history derived history to replay
+     * @param conversationId stable conversation identity used as the cache routing key
+     * @param systemPrompt static system prompt
+     * @param reasoning reasoning behaviour of this turn
+     * @param toolGate per-call admission check, or null to allow every declared tool
+     */
+    public void start(ModelConfig model, List<Message> history, String conversationId,
+                      String systemPrompt, ReasoningSpec reasoning, ToolGate toolGate) {
+        this.gate = toolGate;
         this.model = model;
         this.history = history == null ? new ArrayList<Message>() : new ArrayList<>(history);
         this.conversationId = conversationId == null ? "loop" : conversationId;
         this.systemPrompt = systemPrompt == null ? "" : systemPrompt;
         this.reasoning = reasoning;
+        watchdog.arm();
         // The loop's history is ordered by list position; the persisted seq is assigned
         // once, by the feature pipeline when a row is delivered.
         if (toolContext.backgrounds() == null) {
@@ -113,6 +164,7 @@ public final class ToolLoopEngine implements Cancellable {
 
     @Override public void cancel() {
         cancelled = true;
+        watchdog.disarm();
         if (generation != null) {
             generation.cancel();
             generation = null;
@@ -133,9 +185,11 @@ public final class ToolLoopEngine implements Cancellable {
     }
 
     private void dispatch(ToolLoopEvent event) {
+        lastEvent = event.getClass().getSimpleName();
         scheduler.main(() -> {
             NextAction action = decider.decide(observable.value(), event);
             observable.set(action.state);
+            watchdog.touch();
             for (NextAction.Effect effect : action.effects) effects(effect, action.state);
         });
     }
@@ -148,11 +202,14 @@ public final class ToolLoopEngine implements Cancellable {
         } else if (effect instanceof NextAction.ExecuteTools) {
             executeBatch(state.pending);
         } else if (effect instanceof NextAction.NotifyFinished) {
+            watchdog.disarm();
             emit(new TimelineEvent.TurnFinished(state.finishReason));
         } else if (effect instanceof NextAction.NotifyFailed) {
+            watchdog.disarm();
             emit(new TimelineEvent.TurnFailed(
                     ((NextAction.NotifyFailed) effect).error));
         } else if (effect instanceof NextAction.NotifyBudgetExceeded) {
+            watchdog.disarm();
             NextAction.NotifyBudgetExceeded budget = (NextAction.NotifyBudgetExceeded) effect;
             emit(new TimelineEvent.BudgetExceeded(budget.requested, budget.used, budget.max));
         }
@@ -164,13 +221,27 @@ public final class ToolLoopEngine implements Cancellable {
 
     private void callModel(int attempt) {
         if (cancelled) return;
+        try {
+            streamAttempt(attempt);
+        } catch (RuntimeException error) {
+            // A request that cannot even be built must fail the turn instead of leaving the
+            // loop waiting for a response that was never requested.
+            dispatch(new ToolLoopEvent.Failed(new DomainException(ErrorCode.UNKNOWN,
+                    "model request failed: " + error)));
+        }
+    }
+
+    /** Builds the request for one attempt and hands it to the transport. */
+    private void streamAttempt(int attempt) {
         merger.clear();
         text = new StringBuilder();
+        reasoningText.setLength(0);
         if (attempt == 0) {
             emit(new TimelineEvent.TurnStarted());
         }
         ChatRequest request = ChatRequest.builder()
                 .model(model.modelId)
+                .conversation(conversationId)
                 .system(systemPrompt)
                 .messages(history)
                 // Models without native tool support must not receive a tools field at all;
@@ -195,6 +266,7 @@ public final class ToolLoopEngine implements Cancellable {
                 }
                 if (event.reasoning.length() > 0) {
                     markFirstDelta();
+                    reasoningText.append(event.reasoning);
                     emit(new TimelineEvent.ReasoningDelta(event.reasoning));
                 }
                 // Usage arrives in a separate event (Anthropic) or on the last one (OpenAI);
@@ -253,6 +325,16 @@ public final class ToolLoopEngine implements Cancellable {
     private void onResponse() {
         if (cancelled) return;
         generation = null;
+        try {
+            buildResponse();
+        } catch (RuntimeException error) {
+            dispatch(new ToolLoopEvent.Failed(new DomainException(ErrorCode.UNKNOWN,
+                    "loop response handling failed: " + error)));
+        }
+    }
+
+    /** Builds the assistant row of one finished attempt and dispatches its next hop. */
+    private void buildResponse() {
         long completedNanos = System.nanoTime();
         long ttftMs = firstDeltaNanos == 0L ? 0L
                 : Math.max(0L, (firstDeltaNanos - requestStartedNanos) / 1_000_000L);
@@ -264,10 +346,17 @@ public final class ToolLoopEngine implements Cancellable {
             calls.add(new ToolCall(id, draft.name, draft.arguments));
             records.add(new ToolCallRecord(id, draft.name, draft.arguments));
         }
-        Message assistant = Message.builder()
+        Message.Builder assistantBuilder = Message.builder()
                 .id(Ids.prefixed("msg"))
                 .role(Role.ASSISTANT)
-                .status(Message.Status.COMPLETE)
+                .status(Message.Status.COMPLETE);
+        // Providers that replay reasoning need this turn's assistant row to serialize exactly like
+        // the persisted row the next turn reloads from the database, or the replayed prefix stops
+        // matching byte-for-byte at the first assistant message.
+        if (reasoning != null && reasoning.replayReasoning && reasoningText.length() > 0) {
+            assistantBuilder.addBlock(ContentBlock.reasoning(reasoningText.toString()));
+        }
+        Message assistant = assistantBuilder
                 .addBlock(ContentBlock.text(text.toString()))
                 .toolCalls(records)
                 .tokens(promptTokens, completionTokens, cachedTokens)
@@ -289,27 +378,77 @@ public final class ToolLoopEngine implements Cancellable {
 
     private void executeBatch(List<ToolCall> calls) {
         scheduler.io(() -> {
-            for (ToolCall call : calls) {
-                if (cancelled) return;
-                ToolResult result = execute(call);
-                Message.Builder toolMessage = Message.builder()
-                        .id(Ids.prefixed("msg"))
-                        .role(Role.TOOL)
-                        .tool(call.id, call.name)
-                        .addBlock(ContentBlock.text(result.content));
-                if (!result.imagePath.isEmpty()) {
-                    toolMessage.addBlock(ContentBlock.image(result.imagePath));
+            try {
+                for (ToolCall call : calls) {
+                    if (cancelled) return;
+                    runCall(call);
                 }
-                final Message toolRow = toolMessage.build();
-                history.add(toolRow);
-                scheduler.main(() ->
-                        emit(new TimelineEvent.ToolCompleted(toolRow, call, result)));
+                // The next tool call round is the moment the model learns about background
+                // completions; the notice rides along with the tool results in the next request.
+                injectNotices();
+            } catch (RuntimeException error) {
+                // A broken batch must never strand the turn: keep the call/result pairing valid,
+                // report the failure and continue the chain so the model can recover.
+                ensureToolResults(calls);
+                emit(new TimelineEvent.LoopStalled("tool batch failed",
+                        "tool batch failed: " + error + "\n" + diagnostics(0)));
+            } finally {
+                if (!cancelled) dispatch(new ToolLoopEvent.ToolsFinished());
             }
-            // The next tool call round is the moment the model learns about background
-            // completions; the notice rides along with the tool results in the next request.
-            injectNotices();
-            dispatch(new ToolLoopEvent.ToolsFinished());
         });
+    }
+
+    /**
+     * Appends a failure result for every call of the batch that has none.
+     *
+     * <p>Providers reject an assistant tool call without a matching result, so a batch that died
+     * midway must still answer every call before the loop asks the model again.</p>
+     */
+    private void ensureToolResults(List<ToolCall> calls) {
+        for (ToolCall call : calls) {
+            if (hasToolResult(call.id)) continue;
+            Message row = Message.builder()
+                    .id(Ids.prefixed("msg"))
+                    .role(Role.TOOL)
+                    .tool(call.id, call.name)
+                    .addBlock(ContentBlock.text(
+                            "Tool result lost: the batch failed before this call finished."))
+                    .build();
+            history.add(row);
+            emit(new TimelineEvent.ToolCompleted(row, call,
+                    ToolResult.failure(call.id, "Tool result lost")));
+        }
+    }
+
+    /** True when the history already holds the result of one call. */
+    private boolean hasToolResult(String callId) {
+        for (Message message : history) {
+            if (message.role == Role.TOOL && callId.equals(message.toolCallId)) return true;
+        }
+        return false;
+    }
+
+    /** Executes one call and appends its result; an unexpected failure becomes a failed result. */
+    private void runCall(ToolCall call) {
+        ToolResult result;
+        try {
+            result = execute(call);
+        } catch (RuntimeException error) {
+            result = ToolResult.failure(call.id, "Tool execution failed: " + error);
+        }
+        Message.Builder toolMessage = Message.builder()
+                .id(Ids.prefixed("msg"))
+                .role(Role.TOOL)
+                .tool(call.id, call.name)
+                .addBlock(ContentBlock.text(result.content));
+        if (!result.imagePath.isEmpty()) {
+            toolMessage.addBlock(ContentBlock.image(result.imagePath));
+        }
+        final Message toolRow = toolMessage.build();
+        final ToolResult outcome = result;
+        history.add(toolRow);
+        watchdog.touch();
+        scheduler.main(() -> emit(new TimelineEvent.ToolCompleted(toolRow, call, outcome)));
     }
 
     /**
@@ -371,6 +510,10 @@ public final class ToolLoopEngine implements Cancellable {
     private ToolResult execute(ToolCall call) {
         Tool tool = tools.find(call.name);
         if (tool == null) return ToolResult.failure(call.id, "Unknown tool: " + call.name);
+        if (gate != null) {
+            String denied = gate.denyReason(tool);
+            if (denied != null) return ToolResult.failure(call.id, denied);
+        }
         if (tool.mutating() && !toolContext.mutationAllowed()) {
             return ToolResult.failure(call.id, "Tool requires confirmation: " + call.name);
         }
@@ -389,7 +532,9 @@ public final class ToolLoopEngine implements Cancellable {
 
     private List<ToolSchema> schemas() {
         List<ToolSchema> schemas = new ArrayList<>();
-        for (Tool tool : tools.enabled(toolContext.mutationAllowed())) {
+        // Every registered tool keeps its declaration: the catalog is identical on every request,
+        // and mode differences are enforced per call by {@link ToolGate} instead.
+        for (Tool tool : tools.all()) {
             schemas.add(new ToolSchema(tool.name(), tool.description(), tool.parametersJson()));
         }
         return schemas;

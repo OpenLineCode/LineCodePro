@@ -43,6 +43,11 @@ public final class CodexCodec {
             JSONObject body = new JSONObject();
             body.put("model", request.modelId);
             body.put("stream", true);
+            // The Responses API routes prompt-cache lookups by this key; keeping it equal to the
+            // conversation id makes every turn of one conversation reuse the same cache entry.
+            if (!request.conversationId.isEmpty()) {
+                body.put("prompt_cache_key", request.conversationId);
+            }
             body.put("instructions", request.systemPrompt);
             body.put("input", input(request));
             JSONArray tools = new JSONArray();
@@ -95,7 +100,11 @@ public final class CodexCodec {
                 if ("user".equals(role)) {
                     for (String image : images) {
                         String url = ImageData.dataUrl(image);
-                        if (url.isEmpty()) continue;
+                        if (url.isEmpty()) {
+                            content.put(new JSONObject().put("type", "input_text")
+                                    .put("text", "[image unavailable]"));
+                            continue;
+                        }
                         content.put(new JSONObject().put("type", "input_image")
                                 .put("image_url", url));
                     }

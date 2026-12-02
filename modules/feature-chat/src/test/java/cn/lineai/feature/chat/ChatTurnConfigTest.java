@@ -9,7 +9,6 @@ import cn.lineai.core.model.AgentExtension;
 import cn.lineai.core.model.ModelConfig;
 import cn.lineai.core.model.ReasoningLevel;
 import cn.lineai.core.model.Skill;
-import cn.lineai.core.model.TodoItem;
 import cn.lineai.data.api.SettingsStore;
 import cn.lineai.engine.protocol.ReasoningSpec;
 
@@ -57,16 +56,6 @@ public class ChatTurnConfigTest {
         assertTrue(section.contains("Review"));
         assertTrue(section.contains("Check native views."));
         assertFalse(section.contains("Hidden"));
-    }
-
-    @Test public void todoSectionMarksStatuses() {
-        String section = ChatTurnConfig.todoSection(Arrays.asList(
-                new TodoItem("done", TodoItem.Status.COMPLETED),
-                new TodoItem("now", TodoItem.Status.IN_PROGRESS),
-                new TodoItem("later", TodoItem.Status.PENDING)));
-        assertTrue(section.contains("[x] done"));
-        assertTrue(section.contains("[~] now"));
-        assertTrue(section.contains("[ ] later"));
     }
 
     @Test public void reasoningSpecReadsThePerModelKey() {
@@ -145,12 +134,6 @@ public class ChatTurnConfigTest {
 
         assertEquals("max", spec.requestedEffort);
         assertTrue(spec.enabled());
-    }
-
-    @Test public void systemPromptFallsBackToAgentSectionWithoutAssembler() {
-        String section = ChatTurnConfig.agentSection(
-                Collections.singletonList(agent(true)));
-        assertEquals(section, ChatTurnConfig.systemPrompt(null, null, null, section, "", ""));
     }
 
     private static ReasoningLevel level(String preset) {

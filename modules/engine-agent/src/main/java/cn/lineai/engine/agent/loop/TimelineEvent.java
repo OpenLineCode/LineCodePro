@@ -91,6 +91,24 @@ public abstract class TimelineEvent {
         }
     }
 
+    /**
+     * The watchdog found the loop without a continuation and reported what it observed.
+     *
+     * <p>It is a diagnostic, not a state change: the loop restarts or fails on its own after the
+     * event is delivered, so consumers only need to record the report.</p>
+     */
+    public static final class LoopStalled extends TimelineEvent {
+        /** Short headline naming the anomaly. */
+        public final String headline;
+        /** Full diagnostic report: state, thread dump, request and response bodies. */
+        public final String detail;
+
+        public LoopStalled(String headline, String detail) {
+            this.headline = headline == null ? "agent loop stalled" : headline;
+            this.detail = detail == null ? "" : detail;
+        }
+    }
+
     /** The turn reached a terminal state with a reason (stop, budget, denied, cancelled). */
     public static final class TurnFinished extends TimelineEvent {
         /** Why the turn ended. */

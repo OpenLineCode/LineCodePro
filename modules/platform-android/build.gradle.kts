@@ -10,6 +10,7 @@ android {
 dependencies {
     implementation(project(":core-model"))
     implementation(project(":core-kernel"))
+    implementation(project(":core-service"))
     implementation(project(":ui-i18n"))
     implementation(project(":engine-prompt"))
     implementation(project(":data"))

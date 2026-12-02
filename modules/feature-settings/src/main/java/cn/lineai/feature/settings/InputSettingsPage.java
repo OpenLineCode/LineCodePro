@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 /**
  * Input settings screen controlling the enter-key behavior of the composer.
  */
-public final class InputSettingsPage extends SettingsPage {
+public final class InputSettingsPage extends SettingsPage implements SettingsStateView {
     private final Consumer<SettingsAction> dispatch;
     private final LinearLayout selector;
     private final TextView value;

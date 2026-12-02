@@ -215,7 +215,7 @@ public final class ChatMenuSheets {
                 host::pickChatImage);
         addPlainRow(host, panel, modelLabel, () -> ChatSheets.showModelPicker(host));
         addPlainRow(host, panel, context.getString(R.string.chat_context_mode,
-                        chatModeLabel(context, ToolModes.chatMode(host.settings()))),
+                        ToolModes.summary(host.settings())),
                 () -> ChatMenuSheets.showChatMode(host));
         addPlainRow(host, panel, context.getString(R.string.chat_context_workspace),
                 host::openWorkspaceProjects);
@@ -241,49 +241,70 @@ public final class ChatMenuSheets {
 
     // -------------------------------------------------------------- chat mode
 
-    /** Chat-mode picker sheet: chat, plan, agent, control with the current mode checked. */
+    /**
+     * Session switch sheet: chat, plan and phone control are independent toggles.
+     *
+     * <p>The switches combine. Both read-only switches refuse workspace mutation at execution
+     * time; read-only permission additionally rules out phone control, so that row is disabled
+     * with an explanatory line instead of silently flipping another setting.</p>
+     */
     public static void showChatMode(ChatHost host) {
         Context context = host.activity();
         Tokens tokens = host.tokens();
         LinearLayout panel = ChatSheets.pickerPanel(host, R.string.chat_mode_title,
-                context.getString(R.string.composer_model_picker_subtitle));
-        String current = ToolModes.chatMode(host.settings());
-        String[] modes = {cn.lineai.core.model.ChatMode.CHAT, cn.lineai.core.model.ChatMode.PLAN,
-                cn.lineai.core.model.ChatMode.AGENT, cn.lineai.core.model.ChatMode.CONTROL};
-        int[] labels = {R.string.chat_mode_chat, R.string.chat_mode_plan,
-                R.string.chat_mode_agent, R.string.chat_mode_control};
-        int[] descriptions = {R.string.slash_command_chat_desc,
-                R.string.slash_command_plan_desc, R.string.slash_command_agent_desc,
-                R.string.slash_command_control_desc};
-        for (int i = 0; i < modes.length; i++) {
-            String mode = modes[i];
-            LinearLayout row = ChatSheets.describedRow(host, context.getString(labels[i]),
-                    context.getString(descriptions[i]), mode.equals(current),
-                    DESCRIBED_ROW_MIN_DP);
-            row.setOnClickListener(v -> {
-                ToolModes.setChatMode(host.settings(), mode);
-                host.chat().refreshModel();
-                ChatSheets.dismiss(row);
-            });
-            panel.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        }
+                context.getString(R.string.chat_mode_hint));
+        boolean readOnly = ToolModes.READONLY.equals(ToolModes.mode(host.settings()));
+        addSwitchRow(host, panel, R.string.chat_mode_chat, R.string.chat_mode_chat_desc,
+                ToolModes.chatEnabled(host.settings()), true,
+                ToolModes.MODE_CHAT_KEY);
+        addSwitchRow(host, panel, R.string.chat_mode_plan, R.string.chat_mode_plan_desc,
+                ToolModes.planEnabled(host.settings()), true,
+                ToolModes.MODE_PLAN_KEY);
+        addSwitchRow(host, panel, R.string.chat_mode_control,
+                readOnly ? R.string.chat_mode_control_locked : R.string.chat_mode_control_desc,
+                ToolModes.controlEnabled(host.settings()), !readOnly,
+                ToolModes.MODE_CONTROL_KEY);
         panel.addView(ChatSheets.bottomSpacer(host, 12));
         Sheets.showBottom(context, tokens, panel, ChatSheets.PICKER_MAX_HEIGHT_DP);
     }
 
-    /** Localized label of a normalized chat mode. */
-    private static String chatModeLabel(Context context, String mode) {
-        String normalized = cn.lineai.core.model.ChatMode.normalize(mode);
-        if (cn.lineai.core.model.ChatMode.CHAT.equals(normalized)) {
-            return context.getString(R.string.chat_mode_chat);
+    /**
+     * Adds one labelled switch row.
+     *
+     * <p>The switch owns the interaction: tapping the row flips it through the same listener, so a
+     * change is persisted exactly once.</p>
+     */
+    private static void addSwitchRow(ChatHost host, LinearLayout panel, int titleRes, int detailRes,
+                                     boolean checked, boolean enabled, String key) {
+        Context context = host.activity();
+        Tokens tokens = host.tokens();
+        LinearLayout row = ChatSheets.row(context);
+        row.setMinimumHeight(ChatSheets.dp(context, DESCRIBED_ROW_MIN_DP));
+        Ui.padding(row, 16, 14, 16, 14);
+        LinearLayout labels = ChatSheets.column(context);
+        labels.addView(ChatSheets.text(context, context.getString(titleRes), Tokens.FONT_MD,
+                tokens.text), new LinearLayout.LayoutParams(-1, -2));
+        android.widget.TextView detail = ChatSheets.text(context,
+                context.getString(detailRes), Tokens.FONT_XS, tokens.textTertiary);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = ChatSheets.dp(context, 2);
+        labels.addView(detail, detailParams);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Switch toggle = new android.widget.Switch(context);
+        toggle.setChecked(checked);
+        toggle.setEnabled(enabled);
+        toggle.setContentDescription(context.getString(titleRes));
+        toggle.setOnCheckedChangeListener((button, value) -> {
+            ToolModes.setSwitch(host.settings(), key, value);
+            host.chat().refreshModel();
+        });
+        row.addView(toggle, new LinearLayout.LayoutParams(-2, -2));
+        if (enabled) {
+            row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
+        } else {
+            row.setAlpha(0.5f);
         }
-        if (cn.lineai.core.model.ChatMode.PLAN.equals(normalized)) {
-            return context.getString(R.string.chat_mode_plan);
-        }
-        if (cn.lineai.core.model.ChatMode.CONTROL.equals(normalized)) {
-            return context.getString(R.string.chat_mode_control);
-        }
-        return context.getString(R.string.chat_mode_agent);
+        panel.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
 }

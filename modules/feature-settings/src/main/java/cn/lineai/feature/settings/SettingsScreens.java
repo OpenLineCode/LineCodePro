@@ -29,6 +29,9 @@ public final class SettingsScreens {
             new ScreenId<>("settings.advanced", HOME, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> KEEP_ALIVE =
             new ScreenId<>("settings.keepAlive", HOME, true, Params.Empty::fromArgs);
+    /** Task transition notification switches. */
+    public static final ScreenId<SettingsState, Params.Empty> NOTIFICATION =
+            new ScreenId<>("settings.notification", HOME, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> STORAGE =
             new ScreenId<>("settings.storage", HOME, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> ERROR_LOGS =
@@ -73,6 +76,6 @@ public final class SettingsScreens {
     public static void register(ScreenRegistry registry) {
         registry.register(HOME).register(INPUT).register(OUTPUT)
                 .register(BEHAVIOR).register(THEME).register(ABOUT).register(LICENSES)
-                .register(PROMPTS).register(SECURITY).register(ADVANCED).register(KEEP_ALIVE).register(STORAGE).register(ERROR_LOGS).register(DATA).register(STATS).register(MCP).register(TOOL_SETTINGS).register(SSH).register(TERMUX).register(TUTORIAL).register(MEMORY).register(PHONE_CONTROL).register(EXTENSIONS).register(TOOL_PREVIEW);
+                .register(PROMPTS).register(SECURITY).register(ADVANCED).register(KEEP_ALIVE).register(NOTIFICATION).register(STORAGE).register(ERROR_LOGS).register(DATA).register(STATS).register(MCP).register(TOOL_SETTINGS).register(SSH).register(TERMUX).register(TUTORIAL).register(MEMORY).register(PHONE_CONTROL).register(EXTENSIONS).register(TOOL_PREVIEW);
     }
 }

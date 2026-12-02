@@ -58,6 +58,8 @@ public final class HttpModelClient implements ModelClient {
 
     private final Scheduler scheduler;
     private final BooleanSupplier allowAnyHttp;
+    /** Bounded request/response record used by the loop watchdog when it reports a stall. */
+    private final ModelTrace trace = new ModelTrace();
 
     /**
      * Creates a client over the given scheduler with plain HTTP limited to local and LAN hosts.
@@ -114,6 +116,7 @@ public final class HttpModelClient implements ModelClient {
             return;
         }
         Plan plan = plan(model, request, baseUrl);
+        trace.begin(plan.body);
         HttpDiagnostics.Request diagnostic = new HttpDiagnostics.Request(model.protocol,
                 baseUrl, plan.url, model.modelId, plan.body);
         Map<String, String> sentHeaders = sentHeaders(plan.headers);
@@ -159,7 +162,13 @@ public final class HttpModelClient implements ModelClient {
             if (connection != null) {
                 connection.disconnect();
             }
+            trace.end();
         }
+    }
+
+    @Override
+    public ModelTrace trace() {
+        return trace;
     }
 
     /** Selects endpoint, headers, body and decoder for the model protocol. */
@@ -241,6 +250,7 @@ public final class HttpModelClient implements ModelClient {
                 new InputStreamReader(input, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                trace.chunk(line + "\n");
                 if (holder.isCancelled()) {
                     return false;
                 }

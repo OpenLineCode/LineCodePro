@@ -35,4 +35,16 @@ public interface ModelClient {
      * @return handle that cancels the in-flight request
      */
     Cancellable stream(ModelConfig model, ChatRequest request, Listener listener);
+
+    /**
+     * Returns the wire trace of the most recent call, or null when the implementation keeps none.
+     *
+     * <p>The loop watchdog reports the request and response bodies that preceded a stalled
+     * continuation, which only the transport can capture.</p>
+     *
+     * @return last request and response bodies, or null
+     */
+    default ModelTrace trace() {
+        return null;
+    }
 }

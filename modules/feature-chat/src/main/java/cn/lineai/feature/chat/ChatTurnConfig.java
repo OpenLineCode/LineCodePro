@@ -11,7 +11,6 @@ import cn.lineai.core.model.ChatMode;
 import cn.lineai.core.model.ModelConfig;
 import cn.lineai.core.model.ModelProfile;
 import cn.lineai.core.model.Skill;
-import cn.lineai.core.model.TodoItem;
 import cn.lineai.core.model.UiPreferences;
 import cn.lineai.data.api.SettingsStore;
 import cn.lineai.engine.protocol.ReasoningSpec;
@@ -29,68 +28,6 @@ import cn.lineai.tool.api.ToolRegistry;
 final class ChatTurnConfig {
 
     private ChatTurnConfig() {
-    }
-
-    /** Assembles the system prompt without tool registries; see the full overload. */
-    static String systemPrompt(SystemPromptAssembler prompts, SettingsStore settings,
-                               ModelConfig model, String extensionSection,
-                               String summarySection, String learningSection) {
-        return systemPrompt(prompts, settings, model, extensionSection, summarySection,
-                learningSection, null, null);
-    }
-
-    /**
-     * Assembles the system prompt for one generation. Models with native tool support carry
-     * their schemas in the request, so the prompt omits tool names entirely; other models keep
-     * the prompt-name fallback listing allowed and blocked tools.
-     */
-    static String systemPrompt(SystemPromptAssembler prompts, SettingsStore settings,
-                               ModelConfig model, String extensionSection,
-                               String summarySection, String learningSection,
-                               ToolRegistry activeTools, ToolRegistry allTools) {
-        String extensions = extensionSection == null ? "" : extensionSection;
-        String summary = summarySection == null ? "" : summarySection;
-        if (prompts == null) return extensions + summary;
-        String tone = settings.get(UiPreferences.Field.TONE.key, "coding");
-        String mode = ChatMode.normalize(settings.get(ToolModes.CHAT_MODE_KEY, ChatMode.AGENT));
-        boolean minimal = Boolean.parseBoolean(
-                settings.get(UiPreferences.Field.MINIMAL_MODE.key, "false"));
-        // Models with native tool support receive the schemas in the request's tools field;
-        // the prompt carries no tool names at all. Other models keep the prompt-name fallback.
-        boolean nativeTools = model != null && model.supportsTools
-                && activeTools != null && !activeTools.all().isEmpty();
-        String allowed = nativeTools ? "" : toolNames(activeTools);
-        String blocked = nativeTools ? "" : blockedToolNames(activeTools, allTools);
-        String base = minimal
-                ? prompts.minimal(allowed)
-                : prompts.assemble(model.modelId, model.displayName(), model.providerId,
-                        model.protocol.name(), tone, mode,
-                        learningSection == null ? "" : learningSection, allowed, blocked);
-        String extra = minimal ? summary : extensions + summary;
-        return extra.isEmpty() ? base : base + extra;
-    }
-
-    /** Comma-separated names of the active tools; "none" when the registry is empty. */
-    private static String toolNames(ToolRegistry registry) {
-        if (registry == null) return "none";
-        StringBuilder out = new StringBuilder();
-        for (Tool tool : registry.all()) {
-            if (out.length() > 0) out.append(", ");
-            out.append(tool.name());
-        }
-        return out.length() == 0 ? "none" : out.toString();
-    }
-
-    /** Comma-separated names present in {@code all} but not in the active registry. */
-    private static String blockedToolNames(ToolRegistry active, ToolRegistry all) {
-        if (all == null) return "none";
-        StringBuilder out = new StringBuilder();
-        for (Tool tool : all.all()) {
-            if (active != null && active.find(tool.name()) != null) continue;
-            if (out.length() > 0) out.append(", ");
-            out.append(tool.name());
-        }
-        return out.length() == 0 ? "none" : out.toString();
     }
 
     /** Content blocks for a streamed draft: reasoning first, then answer text; empty omitted. */
@@ -187,18 +124,6 @@ final class ChatTurnConfig {
         if (!images.isEmpty()) return new java.io.File(images.get(0)).getName();
         if (!files.isEmpty()) return new java.io.File(files.get(0)).getName();
         return "New chat";
-    }
-
-    /** Markdown TODO checklist section; empty when there are no items. */
-    static String todoSection(List<TodoItem> items) {
-        if (items == null || items.isEmpty()) return "";
-        StringBuilder out = new StringBuilder("\n\n## TODO");
-        for (TodoItem item : items) {
-            String marker = item.status == TodoItem.Status.COMPLETED ? "[x]"
-                    : item.status == TodoItem.Status.IN_PROGRESS ? "[~]" : "[ ]";
-            out.append("\n- ").append(marker).append(' ').append(item.content);
-        }
-        return out.toString();
     }
 
     /**

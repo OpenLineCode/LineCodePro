@@ -71,10 +71,10 @@
     <string name="chat_mode_plan">План</string>
     <string name="chat_mode_agent">Агент</string>
     <string name="chat_mode_control">Управление</string>
-    <string name="slash_command_chat_desc">Переключить в режим Chat (только чтение)</string>
-    <string name="slash_command_plan_desc">Переключить в режим Plan (планирование только чтение)</string>
-    <string name="slash_command_agent_desc">Переключить в режим Agent (выполнение по умолчанию)</string>
-    <string name="slash_command_control_desc">Переключить в режим Control (управление телефоном)</string>
+    <string name="slash_command_chat_desc">Переключить режим чата (ответы только для чтения)</string>
+    <string name="slash_command_plan_desc">Переключить режим плана (планирование только для чтения)</string>
+    <string name="slash_command_agent_desc">Выключить все переключатели сеанса</string>
+    <string name="slash_command_control_desc">Переключить управление телефоном</string>
     <string name="slash_command_model_desc">Переключить модель, опционально уровень размышлений</string>
     <string name="slash_command_reasoning_off_desc">Отключить размышления, самый быстрый ответ</string>
     <string name="slash_command_reasoning_low_desc">Лёгкие размышления, для простых задач</string>
@@ -1643,7 +1643,12 @@
     <!-- Chat shell parity: drawer, composer and picker sheets -->
     <string name="composer_attach_desc">Прикрепить файлы</string>
     <string name="chat_context_image">Прикрепить изображение</string>
-    <string name="chat_mode_title">Режим чата</string>
+    <string name="chat_mode_title">Переключатели сеанса</string>
+    <string name="chat_mode_hint">Переключатели можно включать вместе. Переключатели только для чтения запрещают изменения рабочей области.</string>
+    <string name="chat_mode_chat_desc">Отвечать, не изменяя файлы</string>
+    <string name="chat_mode_plan_desc">Сначала план, без изменения файлов</string>
+    <string name="chat_mode_control_desc">Разрешить инструменты управления телефоном</string>
+    <string name="chat_mode_control_locked">Недоступно при разрешении «только чтение»</string>
     <string name="chat_selection_count">Выбрано: %1$d</string>
     <string name="composer_menu_thinking">Глубина мышления</string>
     <string name="composer_menu_mode">Режим</string>
@@ -1858,4 +1863,18 @@
     <string name="update_up_to_date">Установлена последняя версия</string>
     <string name="screen_terminal_provider_download">Скачать расширение</string>
     <string name="screen_terminal_provider_download_desc">Открыть страницу релизов LineCode Terminal Extension</string>
+
+    <string name="settings_row_notification_title">Уведомления</string>
+    <string name="settings_row_notification_desc">Оповещения о завершении, прерывании и подтверждении задачи</string>
+    <string name="screen_notification_title">Уведомления</string>
+    <string name="screen_notification_section_events">События задачи</string>
+    <string name="screen_notification_complete_label">Уведомлять о завершении задачи</string>
+    <string name="screen_notification_complete_desc">Отправлять одно уведомление, когда ассистент завершает задачу.</string>
+    <string name="screen_notification_interrupted_label">Уведомлять о прерывании задачи</string>
+    <string name="screen_notification_interrupted_desc">Отправлять одно уведомление при сбое, остановке задачи или исчерпании лимита инструментов.</string>
+    <string name="screen_notification_confirmation_label">Уведомлять о необходимости подтверждения</string>
+    <string name="screen_notification_confirmation_desc">Отправлять одно уведомление, когда задача ждёт подтверждения инструментов.</string>
+    <string name="screen_notification_section_system">Система</string>
+    <string name="screen_notification_permission_label">Разрешение на уведомления</string>
+    <string name="screen_notification_permission_desc">Откройте настройки Android, чтобы разрешить или настроить уведомления.</string>
 </resources>

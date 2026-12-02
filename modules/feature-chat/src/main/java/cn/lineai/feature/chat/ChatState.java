@@ -198,9 +198,9 @@ public final class ChatState {
             return this;
         }
 
-        /** Sets and normalizes the chat permission mode. */
+        /** Sets the enabled session switches summary (for example {@code "chat, plan"}). */
         public Builder chatMode(String value) {
-            chatMode = cn.lineai.core.model.ChatMode.normalize(value);
+            chatMode = value == null ? "" : value;
             return this;
         }
 

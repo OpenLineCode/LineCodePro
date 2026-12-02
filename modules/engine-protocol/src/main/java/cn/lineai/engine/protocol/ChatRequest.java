@@ -18,6 +18,14 @@ public final class ChatRequest {
     public final String modelId;
     /** System prompt emitted ahead of the conversation; empty when absent. */
     public final String systemPrompt;
+    /**
+     * Conversation identity used as the provider prompt-cache routing key.
+     *
+     * <p>It is stable for the whole conversation and never derived from the request content, so
+     * repeated turns of one conversation reach the same cache partition on providers that route
+     * by key (OpenAI-compatible gateways and the Responses API).</p>
+     */
+    public final String conversationId;
     /** Conversation history in order; unmodifiable. */
     public final List<Message> messages;
     /** Sampling temperature. */
@@ -34,6 +42,7 @@ public final class ChatRequest {
     private ChatRequest(Builder b) {
         this.modelId = b.modelId;
         this.systemPrompt = b.systemPrompt;
+        this.conversationId = b.conversationId;
         this.messages = Collections.unmodifiableList(new ArrayList<>(b.messages));
         this.temperature = b.temperature;
         this.maxTokens = b.maxTokens;
@@ -51,6 +60,7 @@ public final class ChatRequest {
     public static final class Builder {
         private String modelId = "";
         private String systemPrompt = "";
+        private String conversationId = "";
         private List<Message> messages = new ArrayList<>();
         private float temperature = 0.7f;
         private int maxTokens = 4096;
@@ -75,6 +85,16 @@ public final class ChatRequest {
          */
         public Builder system(String value) {
             systemPrompt = value == null ? "" : value;
+            return this;
+        }
+
+        /** Sets the prompt-cache routing key; default is empty.
+         *
+         * @param value stable conversation identifier, null normalised to empty
+         * @return this builder
+         */
+        public Builder conversation(String value) {
+            conversationId = value == null ? "" : value;
             return this;
         }
 

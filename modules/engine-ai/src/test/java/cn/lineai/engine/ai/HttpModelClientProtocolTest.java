@@ -115,7 +115,10 @@ public class HttpModelClientProtocolTest {
         assertEquals("/v1/messages", path.get());
         assertEquals("sk-ant", apiKeyHeader.get());
         assertEquals("2023-06-01", anthropicVersion.get());
-        assertTrue(body.get().contains("\"system\":\"sys\""));
+        assertTrue(body.get(), body.get().contains("\"system\":[{"));
+        assertTrue(body.get(), body.get().contains("\"text\":\"sys\""));
+        assertTrue(body.get(), body.get().contains(
+                "\"cache_control\":{\"type\":\"ephemeral\"}"));
         assertTrue(body.get().contains("\"stream\":true"));
         assertEquals("hello", result.text.toString());
         assertTrue(result.failures.isEmpty());

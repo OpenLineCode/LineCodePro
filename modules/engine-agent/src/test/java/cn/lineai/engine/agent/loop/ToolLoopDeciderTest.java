@@ -41,6 +41,18 @@ public class ToolLoopDeciderTest {
         assertTrue(yes.has(NextAction.ExecuteTools.class));
         NextAction no = decider.decide(awaiting, new ToolLoopEvent.ConfirmAnswered(false));
         assertEquals(LoopPhase.COMPLETED, no.state.phase);
+        // Without the notification the UI keeps a streaming turn alive forever.
+        assertTrue(no.has(NextAction.NotifyFinished.class));
+    }
+
+    @Test public void resumeCallOnlyRearmsAWaitedModel() {
+        NextAction waiting = decider.decide(ToolLoopState.idle(10).phase(LoopPhase.AWAITING_MODEL),
+                new ToolLoopEvent.Resume());
+        assertTrue(waiting.has(NextAction.CallModel.class));
+        NextAction executing = decider.decide(
+                ToolLoopState.idle(10).phase(LoopPhase.EXECUTING_TOOLS),
+                new ToolLoopEvent.Resume());
+        assertFalse(executing.has(NextAction.CallModel.class));
     }
 
     @Test public void finishedToolsCallTheModelAgain() {
