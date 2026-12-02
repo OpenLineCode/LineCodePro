@@ -1,9 +1,8 @@
 # Copy this file to fdroiddata: metadata/cn.lineai.yml
 # Reproducible-build setup for the slim (no local-model) F-Droid build only.
-# Pinned to the v2.2.6 release tip: the source contains the fastlane/
-# metadata, the reproducible packaging changes and the linecodeFdroid build
-# switch. Repoint it to the v2.2.6 merge commit once the release PR lands, as was
-# done for v2.2.5.
+# Pinned to the v2.2.6 release tag commit: the tagged source contains the
+# fastlane/ metadata, the reproducible packaging changes and the linecodeFdroid
+# build switch.
 
 Categories:
   - Development
@@ -27,7 +26,7 @@ AllowedAPKSigningKeys: 1c2c0c3db2c39b31355168ec30a7026f7c6b3931f25fd650745dd8811
 Builds:
   - versionName: 2.2.6
     versionCode: 58
-    commit: d0d6f1d388d978cf967fca31045207e164320d4a
+    commit: 779ec9a93a3a2040d0f3afb9a6b5a3576175e724
     gradle:
       - yes
     prebuild: sed -i '/mirrors.cloud.tencent.com/d' settings.gradle.kts build-logic/settings.gradle.kts
