@@ -1,7 +1,7 @@
 {
   "version": 1,
   "templates": [
-    {"id": "systemPrompt", "file": "system-prompt-template.txt", "variables": ["TOOLS_CONTEXT","TONE_CONTEXT","CHAT_MODE_CONTEXT","WORK_DIRECTORY_CONTEXT","LEARNING_CONTEXT","MODEL_IDENTITY","TODO_STATE"]},
+    {"id": "systemPrompt", "file": "system-prompt-template.txt", "variables": []},
     {"id": "workDirectory", "file": "work-directory-template.txt", "variables": ["HOME_PATH","LINECODE_ROOT","GLOBAL_SKILLS_ROOT","WORKSPACE_PRIVATE_ROOT","WORKSPACE_SKILLS_ROOT"]},
     {"id": "toneCoding", "file": "tone-coding-template.txt"},
     {"id": "toneChat", "file": "tone-chat-template.txt"},
