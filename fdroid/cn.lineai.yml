@@ -1,8 +1,9 @@
 # Copy this file to fdroiddata: metadata/cn.lineai.yml
 # Reproducible-build setup for the slim (no local-model) F-Droid build only.
-# Pinned to the v2.2.5 release tag commit: the tagged source contains the
-# fastlane/ metadata, the reproducible packaging changes and the linecodeFdroid
-# build switch.
+# Pinned to the v2.2.6 release tip: the source contains the fastlane/
+# metadata, the reproducible packaging changes and the linecodeFdroid build
+# switch. Repoint it to the v2.2.6 merge commit once the release PR lands, as was
+# done for v2.2.5.
 
 Categories:
   - Development
@@ -24,9 +25,9 @@ Binaries: https://github.com/OpenLineCode/LineCodePro/releases/download/v%v/Line
 AllowedAPKSigningKeys: 1c2c0c3db2c39b31355168ec30a7026f7c6b3931f25fd650745dd88112a64fac
 
 Builds:
-  - versionName: 2.2.5
-    versionCode: 57
-    commit: 90a0d57c3c5ec1a0d48325ca15dcf645fdfede6f
+  - versionName: 2.2.6
+    versionCode: 58
+    commit: d0d6f1d388d978cf967fca31045207e164320d4a
     gradle:
       - yes
     prebuild: sed -i '/mirrors.cloud.tencent.com/d' settings.gradle.kts build-logic/settings.gradle.kts
@@ -63,6 +64,10 @@ MaintainerNotes: |-
   with the released APK's signature copied over, reproduced the published
   LineCode.Pro.2.2.5-slim.APK byte for byte.
 
+  v2.2.6 changes no build inputs: versionCode 58, the same Gradle 9.4.1 wrapper,
+  the same buildToolsVersion and the same scandelete set, so the reproducibility
+  check repeats unchanged.
+
   No ads, analytics, crash reporting or Google Play services. Update checks are
   opt-in: the app makes no update request until the user manually checks once
   (About > Check for updates); reminders can be muted afterwards. Network traffic
@@ -72,5 +77,5 @@ MaintainerNotes: |-
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckData: 'app/build.gradle.kts|versionCode = (\d+)|app/build.gradle.kts|releaseVersionName = "([^"]+)"'
-CurrentVersion: 2.2.5
-CurrentVersionCode: 57
+CurrentVersion: 2.2.6
+CurrentVersionCode: 58
