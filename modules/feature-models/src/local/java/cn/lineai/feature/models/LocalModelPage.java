@@ -39,6 +39,7 @@ public final class LocalModelPage extends SettingsPage {
     private final ModelConfig editing;
     private final FormField name;
     private final FormField contextSize;
+    private final FormField maxTokens;
     private final TextView fileLabel;
     private final LinearLayout accelerationRow;
     private String modelPath;
@@ -105,6 +106,16 @@ public final class LocalModelPage extends SettingsPage {
         LinearLayout.LayoutParams contextParams = new LinearLayout.LayoutParams(-1, -2);
         contextParams.topMargin = Ui.dp(context, 16);
         content.addView(contextSize, contextParams);
+
+        int initialOutput = editing == null || editing.maxTokens <= 0
+                ? DEFAULT_OUTPUT : editing.maxTokens;
+        maxTokens = new FormField(context, theme,
+                R.string.screen_model_add_local_field_max_tokens,
+                String.valueOf(initialOutput),
+                context.getString(R.string.screen_model_add_local_max_tokens_hint), false);
+        LinearLayout.LayoutParams maxTokensParams = new LinearLayout.LayoutParams(-1, -2);
+        maxTokensParams.topMargin = Ui.dp(context, 16);
+        content.addView(maxTokens, maxTokensParams);
 
         TextView save = actionButton(R.string.common_save, true, this::save);
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-1, Ui.dp(context, 46));
@@ -184,18 +195,26 @@ public final class LocalModelPage extends SettingsPage {
                     Toast.LENGTH_SHORT).show();
             return;
         }
+        String outputText = maxTokens.value();
+        int outputLimit = outputText.isEmpty() ? DEFAULT_OUTPUT : ContextSizes.parse(outputText);
+        if (outputLimit == ContextSizes.UNSET) {
+            Toast.makeText(getContext(), R.string.model_detail_context_invalid,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         String label = name.value().isEmpty()
                 ? new File(modelPath).getName() : name.value();
         String id = editing == null || editing.id.isEmpty()
                 ? "local-" + System.currentTimeMillis() : editing.id;
-        ModelConfig model = ModelConfig.builder()
+        ModelConfig.Builder builder = editing == null
+                ? ModelConfig.builder().capabilities(false, false).toolCalls(0)
+                : editing.toBuilder();
+        ModelConfig model = builder
                 .identity(id, label)
                 .endpoint("local", new File(modelPath).getName(), "")
                 .protocol(ModelConfig.Protocol.LOCAL_GGUF)
-                .context(tokens, DEFAULT_OUTPUT)
+                .context(tokens, outputLimit)
                 .local(modelPath, acceleration)
-                .capabilities(false, false)
-                .toolCalls(0)
                 .build();
         listener.onSave(model);
     }

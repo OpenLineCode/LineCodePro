@@ -281,6 +281,8 @@
     <string name="screen_model_add_field_tool_call_limit">Лимит вызовов инструментов</string>
     <string name="screen_model_add_hint_tool_call_limit">200</string>
     <string name="screen_model_add_local_field_file">Файл модели</string>
+    <string name="screen_model_add_local_field_max_tokens">Максимум токенов ответа</string>
+    <string name="screen_model_add_local_max_tokens_hint">Оставьте пустым для значения по умолчанию (2048)</string>
     <string name="screen_model_add_local_pick_file_label">Выбрать GGUF файл модели</string>
     <string name="screen_model_add_local_pick_file_desc">Выбрать через SAF, приложение импортирует локальную копию</string>
     <string name="screen_model_add_acceleration_auto_desc">Автоматический режим предпочтёт Android Hexagon NPU, при отсутствии поддержки откатится на CPU</string>
