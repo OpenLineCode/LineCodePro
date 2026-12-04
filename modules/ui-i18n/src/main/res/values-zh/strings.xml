@@ -283,6 +283,8 @@
     <string name="screen_model_add_field_tool_call_limit">工具调用次数限制</string>
     <string name="screen_model_add_hint_tool_call_limit">200</string>
     <string name="screen_model_add_local_field_file">模型文件</string>
+    <string name="screen_model_add_local_field_max_tokens">最大输出 token</string>
+    <string name="screen_model_add_local_max_tokens_hint">留空使用默认值（2048）</string>
     <string name="screen_model_add_local_pick_file_label">选择 GGUF 模型文件</string>
     <string name="screen_model_add_local_pick_file_desc">通过 SAF 选择文件，应用会导入本地副本</string>
     <string name="screen_model_add_acceleration_auto_desc">自动优先使用可用的 GPU 后端，不支持时回退 CPU。NPU 暂不支持。</string>

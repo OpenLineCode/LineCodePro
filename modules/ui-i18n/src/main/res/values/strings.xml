@@ -283,6 +283,8 @@
     <string name="screen_model_add_field_tool_call_limit">Tool call limit</string>
     <string name="screen_model_add_hint_tool_call_limit">200</string>
     <string name="screen_model_add_local_field_file">Model file</string>
+    <string name="screen_model_add_local_field_max_tokens">Max output tokens</string>
+    <string name="screen_model_add_local_max_tokens_hint">Leave empty for the default (2048)</string>
     <string name="screen_model_add_local_pick_file_label">Pick GGUF model file</string>
     <string name="screen_model_add_local_pick_file_desc">Pick via SAF, the app will import a local copy</string>
     <string name="screen_model_add_acceleration_auto_desc">Auto prefers an available GPU backend and falls back to CPU. NPU is not supported.</string>
