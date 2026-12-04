@@ -330,7 +330,11 @@ Java_cn_lineai_engine_local_NativeLlamaEngine_nativeGenerate(
     fed += chunk;
   }
 
-  const int generation_limit = max_tokens > 0 ? max_tokens : context_tokens - static_cast<int>(tokens.size());
+  // Never plan more tokens than the context still has room for: overflowing llama_decode stops the
+  // loop silently, which surfaced to users as a truncated answer with no error at all.
+  const int remaining_tokens = context_tokens - static_cast<int>(tokens.size());
+  const int generation_limit = max_tokens > 0 ? std::min(max_tokens, remaining_tokens)
+                                              : remaining_tokens;
   int generated = 0;
   std::string pending;
   while (generated < generation_limit) {
