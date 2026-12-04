@@ -15,6 +15,10 @@ public final class Skill {
     public final String content;
     public final String source;
     public final boolean enabled;
+    /** When true, only name, description and path are injected; the body loads on demand. */
+    public final boolean lazy;
+    /** Absolute path of the backing SKILL.md, empty when unknown. */
+    public final String path;
     public final long updatedAt;
 
     /** Creates a skill from builder state, normalising null strings to empty. */
@@ -25,13 +29,15 @@ public final class Skill {
         this.content = b.content == null ? "" : b.content;
         this.source = b.source == null ? SOURCE_APP : b.source;
         this.enabled = b.enabled;
+        this.lazy = b.lazy;
+        this.path = b.path == null ? "" : b.path;
         this.updatedAt = b.updatedAt;
     }
 
     /** Returns a builder pre-filled with every field of this skill. */
     public Builder toBuilder() {
         return builder().id(id).name(name).description(description).content(content)
-                .source(source).enabled(enabled).updatedAt(updatedAt);
+                .source(source).enabled(enabled).lazy(lazy).path(path).updatedAt(updatedAt);
     }
 
     /** Returns a new builder defaulting to the {@link #SOURCE_APP} source. */
@@ -47,6 +53,8 @@ public final class Skill {
         private String content = "";
         private String source = SOURCE_APP;
         private boolean enabled = true;
+        private boolean lazy;
+        private String path = "";
         private long updatedAt;
 
         /**
@@ -106,6 +114,26 @@ public final class Skill {
          */
         public Builder enabled(boolean value) {
             enabled = value;
+            return this;
+        }
+
+        /**
+         * Sets whether the body is injected eagerly or loaded on demand.
+         * @param value true to inject only a pointer to the skill file
+         * @return this builder
+         */
+        public Builder lazy(boolean value) {
+            lazy = value;
+            return this;
+        }
+
+        /**
+         * Sets the absolute SKILL.md path advertised to the model.
+         * @param value path announced in the prompt, may be empty
+         * @return this builder
+         */
+        public Builder path(String value) {
+            path = value;
             return this;
         }
 
