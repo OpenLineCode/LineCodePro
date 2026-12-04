@@ -117,4 +117,11 @@ public class FileSkillStoreTest {
         store.delete(saved.id);
         assertTrue(store.list().isEmpty());
     }
+
+    @Test public void lazyFlagAndPathSurviveSaveAndReload() {
+        store.save(Skill.builder().name("lazy one").content("body").lazy(true).build());
+        Skill listed = store.list().get(0);
+        assertTrue(listed.lazy);
+        assertTrue(listed.path.endsWith("SKILL.md"));
+    }
 }
