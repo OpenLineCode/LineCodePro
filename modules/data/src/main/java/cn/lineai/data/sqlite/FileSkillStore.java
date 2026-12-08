@@ -215,6 +215,8 @@ public final class FileSkillStore implements SkillStore {
                 .name(name)
                 .description(description)
                 .content(content)
+                .lazy(truthy(frontmatter(content, "lazy")))
+                .path(skillMd.getAbsolutePath())
                 .updatedAt(skillMd.lastModified() > 0 ? skillMd.lastModified() : clock.nowMs())
                 .build();
     }
@@ -227,6 +229,7 @@ public final class FileSkillStore implements SkillStore {
         if (!input.description.trim().isEmpty()) {
             out.append("description: ").append(singleLine(input.description)).append('\n');
         }
+        if (input.lazy) out.append("lazy: true\n");
         out.append("---\n\n# ").append(singleLine(input.name)).append("\n\n");
         out.append(input.content == null ? "" : input.content.trim()).append('\n');
         return out.toString();
@@ -388,6 +391,12 @@ public final class FileSkillStore implements SkillStore {
             return line.substring(split + 1).trim();
         }
         return "";
+    }
+
+    /** Reads an optional boolean frontmatter flag; only explicit true/yes/1 enable it. */
+    private static boolean truthy(String value) {
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        return normalized.equals("true") || normalized.equals("yes") || normalized.equals("1");
     }
 
     /** Extracts the first level-one heading as the fallback display name. */

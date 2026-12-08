@@ -177,4 +177,21 @@ public class ChatTurnConfigTest {
             return values;
         }
     }
+
+    @Test public void lazySkillInjectsPointerInsteadOfBody() {
+        Skill lazy = Skill.builder().name("Big guide").description("Long reference")
+                .content("# Big guide\nBODY_SHOULD_NOT_BE_INLINED")
+                .lazy(true).path("/skills/big/SKILL.md").enabled(true).build();
+        String section = ChatTurnConfig.skillSection(Collections.singletonList(lazy));
+        assertTrue(section.contains("Long reference"));
+        assertTrue(section.contains("/skills/big/SKILL.md"));
+        assertTrue(section.contains("do not preload"));
+        assertFalse(section.contains("BODY_SHOULD_NOT_BE_INLINED"));
+    }
+
+    @Test public void eagerSkillStillInlinesBody() {
+        Skill eager = Skill.builder().name("Small").content("inline body").enabled(true).build();
+        assertTrue(ChatTurnConfig.skillSection(Collections.singletonList(eager))
+                .contains("inline body"));
+    }
 }

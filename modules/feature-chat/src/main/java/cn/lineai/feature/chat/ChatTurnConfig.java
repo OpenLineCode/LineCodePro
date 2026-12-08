@@ -80,10 +80,17 @@ final class ChatTurnConfig {
         if (skills == null) return "";
         StringBuilder out = new StringBuilder();
         for (Skill skill : skills) {
-            if (!skill.enabled || skill.content.trim().isEmpty()) continue;
+            if (!skill.enabled) continue;
+            if (!skill.lazy && skill.content.trim().isEmpty()) continue;
             if (out.length() > 18000) break;
             out.append("\n\n### Skill: ").append(skill.name);
             if (!skill.description.isEmpty()) out.append("\n").append(skill.description);
+            if (skill.lazy) {
+                out.append("\n\nLazy skill: read ")
+                        .append(skill.path.isEmpty() ? "its SKILL.md" : skill.path)
+                        .append(" when the task matches; do not preload it.");
+                continue;
+            }
             out.append("\n\n").append(skill.content.trim());
         }
         if (out.length() == 0) return "";
