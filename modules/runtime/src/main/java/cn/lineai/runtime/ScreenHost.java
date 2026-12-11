@@ -186,11 +186,13 @@ public final class ScreenHost implements AutoCloseable {
         exiting.clear();
     }
 
-    /** Repaints the container background and forwards new tokens to settings pages. */
+    /** Repaints the container background and forwards new tokens to every token-aware page. */
     public void applyTokens(Tokens tokens) {
         container.setBackgroundColor(tokens.bg);
         for (View view : views.values()) {
-            if (view instanceof SettingsPage) ((SettingsPage) view).applyTokens(tokens);
+            if (view instanceof cn.lineai.ui.tokens.TokenAware) {
+                ((cn.lineai.ui.tokens.TokenAware) view).applyTokens(tokens);
+            }
         }
     }
 

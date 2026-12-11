@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import cn.lineai.ui.tokens.ThemeBinder;
 import cn.lineai.ui.tokens.Tokens;
@@ -12,6 +13,7 @@ import cn.lineai.ui.tokens.Tokens;
 /** Outlined text field with a small upper label, matching the tool/settings forms. */
 public final class FormField extends LinearLayout {
 
+    private final TextView labelView;
     private final EditText input;
 
     /**
@@ -45,8 +47,8 @@ public final class FormField extends LinearLayout {
         super(context);
         setOrientation(VERTICAL);
         Tokens tokens = theme.current();
-        addView(Ui.medium(context, context.getString(label), Tokens.FONT_SM, tokens.textSecondary),
-                new LayoutParams(-1, -2));
+        labelView = Ui.medium(context, context.getString(label), Tokens.FONT_SM, tokens.textSecondary);
+        addView(labelView, new LayoutParams(-1, -2));
         input = new EditText(context);
         input.setText(value == null ? "" : value);
         input.setHint(hint);
@@ -70,6 +72,7 @@ public final class FormField extends LinearLayout {
         params.topMargin = Ui.dp(context, 8);
         addView(input, params);
         theme.bind(t -> {
+            labelView.setTextColor(t.textSecondary);
             input.setTextColor(t.text);
             input.setHintTextColor(t.textTertiary);
             input.setBackground(Ui.roundedStroke(context, Color.TRANSPARENT, 12, t.border));

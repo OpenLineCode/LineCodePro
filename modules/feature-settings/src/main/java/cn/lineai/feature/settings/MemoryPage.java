@@ -44,7 +44,8 @@ import cn.lineai.ui.tokens.Tokens;
  * thread. The page supports multi-selection entered via long press, in which case the header
  * switches to a batch-action bar until the selection is cleared.</p>
  */
-public final class MemoryPage extends LinearLayout {
+public final class MemoryPage extends LinearLayout
+        implements cn.lineai.ui.tokens.TokenAware {
 
     /** Data operations supplied by the host; implementations must be safe to call from I/O. */
     public interface Listener {
@@ -150,6 +151,13 @@ public final class MemoryPage extends LinearLayout {
                 refresh();
             });
         });
+    }
+
+    /** Rebuilds the header and the list so every tint follows the new palette. */
+    @Override public void applyTokens(Tokens tokens) {
+        theme.apply(tokens);
+        renderHeader();
+        refresh();
     }
 
     /** Rebuilds the header bar, switching between navigation mode and selection mode. */

@@ -186,12 +186,32 @@ public final class Ui {
         return states;
     }
 
-    /** Picks readable text for an arbitrary background (same luminance rule as the legacy UI). */
-    public static int textOn(int background) {
-        double luminance = (0.2126 * Color.red(background)
-                + 0.7152 * Color.green(background)
-                + 0.0722 * Color.blue(background)) / 255.0;
-        return luminance > 0.55 ? Color.rgb(36, 38, 42) : Color.rgb(237, 240, 242);
+    /**
+     * Picks readable text for an arbitrary background from the live palette.
+     *
+     * <p>Both candidates come from the active snapshot, so the result follows the theme instead of
+     * a fixed pair: on a light surface the darker of {@code text} and {@code textOnColor} wins, on a
+     * dark surface the lighter one. That keeps user bubbles legible in every built-in palette,
+     * including the light one whose bubble fill is nearly white.</p>
+     *
+     * @param tokens palette snapshot supplying the two text candidates
+     * @param background fill color the text will sit on
+     * @return the candidate with the better contrast against {@code background}
+     */
+    public static int textOn(Tokens tokens, int background) {
+        double onLight = luminance(tokens.text);
+        double onColor = luminance(tokens.textOnColor);
+        if (luminance(background) > 0.55) {
+            return onLight <= onColor ? tokens.text : tokens.textOnColor;
+        }
+        return onLight >= onColor ? tokens.text : tokens.textOnColor;
+    }
+
+    /** Perceived luminance of one packed ARGB color, normalised to 0..1. */
+    private static double luminance(int color) {
+        return (0.2126 * Color.red(color)
+                + 0.7152 * Color.green(color)
+                + 0.0722 * Color.blue(color)) / 255.0;
     }
 
     /** False when the system animator duration scale is 0 ("remove animations" accessibility). */

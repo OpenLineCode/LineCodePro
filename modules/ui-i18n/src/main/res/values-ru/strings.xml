@@ -806,6 +806,10 @@
     <string name="screen_tutorial_pro_desc">Для опытных разработчиков, охват архитектуры, протоколов, расширений и безопасности</string>
     <string name="screen_tutorial_fallback">Не удалось загрузить руководство. Переустановите LineCode Pro и повторите.</string>
     <string name="screen_tutorial_loading_error">Не удалось прочитать файл руководства</string>
+    <string name="screen_tutorial_toc">Содержание</string>
+    <string name="screen_tutorial_toc_count">Разделов: %1$d</string>
+    <string name="screen_tutorial_expand_all">Развернуть все</string>
+    <string name="screen_tutorial_collapse_all">Свернуть все</string>
 
     <string name="screen_licenses_commonmark_core">commonmark-java core</string>
     <string name="screen_licenses_commonmark_gfm">commonmark-java GFM tables</string>
@@ -961,6 +965,23 @@
     <string name="screen_theme_color_default_starter">#F2F2F7</string>
     <string name="screen_theme_color_default_dark_starter">#151515</string>
     <string name="screen_theme_color_default_coffee_starter">#EFE4D4</string>
+    <string name="screen_theme_appearance_title">Фон и прозрачность</string>
+    <string name="screen_theme_appearance_desc">Фоновое изображение, прозрачность интерфейса и эффект матового стекла</string>
+    <string name="screen_appearance_title">Фон и оформление</string>
+    <string name="screen_appearance_backdrop_section">Фоновое изображение</string>
+    <string name="screen_appearance_backdrop_title">Своё изображение</string>
+    <string name="screen_appearance_backdrop_desc">Выберите изображение из галереи для фона приложения.</string>
+    <string name="screen_appearance_backdrop_set">Изображение задано, нажмите, чтобы заменить</string>
+    <string name="screen_appearance_backdrop_none">Изображение не задано, нажмите, чтобы выбрать</string>
+    <string name="screen_appearance_backdrop_remove">Удалить фоновое изображение</string>
+    <string name="screen_appearance_backdrop_remove_desc">Удалить импортированное изображение и вернуться к однотонному фону</string>
+    <string name="screen_appearance_display_section">Отображение</string>
+    <string name="screen_appearance_transparency_title">Прозрачность интерфейса</string>
+    <string name="screen_appearance_transparency_unit">%</string>
+    <string name="screen_appearance_transparency_desc">Чем больше значение, тем прозрачнее панели и заметнее фон. Текст остаётся непрозрачным.</string>
+    <string name="screen_appearance_frosted_title">Матовое стекло</string>
+    <string name="screen_appearance_frosted_desc">Размывает фоновое изображение для эффекта матового стекла.</string>
+    <string name="backdrop_import_failed">Не удалось импортировать это изображение</string>
     <string name="screen_theme_color_hex_placeholder">#RRGGBB</string>
     <string name="screen_theme_color_hex_hint">Введите #RRGGBB</string>
 

@@ -103,6 +103,10 @@ public class TutorialPageTest {
     }
 
     private static void collect(View root, List<TextView> out) {
+        // The outline mirrors every heading, so it would answer for the document; skip it.
+        if (root instanceof TutorialOutline) {
+            return;
+        }
         if (root instanceof TextView) {
             out.add((TextView) root);
         }

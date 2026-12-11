@@ -75,7 +75,7 @@ final class DiffView extends HorizontalScrollView {
                 break;
             }
             if (omitted) {
-                addGap();
+                addGap(tokens);
                 omitted = false;
             }
             DiffLines.Line line = diff.lines.get(i);
@@ -90,7 +90,7 @@ final class DiffView extends HorizontalScrollView {
                 content.addView(note, new LinearLayout.LayoutParams(-1, -2));
             }
         }
-        if (omitted) addGap();
+        if (omitted) addGap(tokens);
         apply(tokens);
     }
 
@@ -113,9 +113,9 @@ final class DiffView extends HorizontalScrollView {
     }
 
     /** Inserts the ellipsis marker for a collapsed unchanged region. */
-    private void addGap() {
+    private void addGap(Tokens tokens) {
         TextView gap = Ui.text(getContext(), "\u22ef", Tokens.FONT_SM,
-                android.graphics.Color.GRAY, Typeface.NORMAL);
+                tokens.textTertiary, Typeface.NORMAL);
         Ui.padding(gap, 18, 4, 0, 4);
         mutedLabels.add(gap);
         content.addView(gap, new LinearLayout.LayoutParams(-1, -2));
@@ -129,23 +129,22 @@ final class DiffView extends HorizontalScrollView {
         root.setMinimumHeight(Ui.dp(context, 26));
         View marker = new View(context);
         root.addView(marker, new LinearLayout.LayoutParams(Ui.dp(context, 3), -1));
-        TextView number = cell("" + line.number);
+        TextView number = cell("" + line.number, tokens.textTertiary);
         number.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         Ui.padding(number, 2, 3, 10, 3);
         root.addView(number, new LinearLayout.LayoutParams(Ui.dp(context, 42), -1));
         String text = line.text.length() > 2000 ? line.text.substring(0, 2000) + "\u2026"
                 : line.text;
-        TextView code = cell(text);
+        TextView code = cell(text, tokens.textSecondary);
         Ui.padding(code, 4, 3, 14, 3);
         root.addView(code, new LinearLayout.LayoutParams(-2, -2));
         rows.add(new LineRow(root, marker, number, code, line.kind));
         content.addView(root, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** Single-line monospace cell; colors are applied later by {@link #apply}. */
-    private TextView cell(String text) {
-        TextView view = Ui.text(getContext(), text, Tokens.FONT_SM,
-                android.graphics.Color.GRAY, Typeface.NORMAL);
+    /** Single-line monospace cell; {@link #apply} refines the color per line kind. */
+    private TextView cell(String text, int color) {
+        TextView view = Ui.text(getContext(), text, Tokens.FONT_SM, color, Typeface.NORMAL);
         view.setTypeface(Typeface.MONOSPACE);
         view.setSingleLine(true);
         return view;

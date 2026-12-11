@@ -50,7 +50,7 @@ final class MessageRow extends LinearLayout {
             userText.setIncludeFontPadding(false);
             userText.setLineSpacing(Ui.dp(context, 5), 1.0f);
             userText.setBackground(Ui.rounded(context, tokens.userBubble, 18));
-            userText.setTextColor(Ui.textOn(tokens.userBubble));
+            userText.setTextColor(Ui.textOn(tokens, tokens.userBubble));
             Ui.padding(userText, 15, 10, 15, 10);
             userText.setVisibility(GONE);
             addView(userText, new LayoutParams(LayoutParams.WRAP_CONTENT,
@@ -164,7 +164,7 @@ final class MessageRow extends LinearLayout {
         tokens = current;
         setBackgroundColor(current.bg);
         if (user) {
-            userText.setTextColor(Ui.textOn(current.userBubble));
+            userText.setTextColor(Ui.textOn(current, current.userBubble));
             userText.setBackground(Ui.rounded(getContext(), current.userBubble, 18));
             userText.setHighlightColor(current.accentMuted);
             restyleAttachments(current);

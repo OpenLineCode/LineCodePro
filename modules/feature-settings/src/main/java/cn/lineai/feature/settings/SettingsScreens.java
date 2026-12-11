@@ -21,6 +21,9 @@ public final class SettingsScreens {
             new ScreenId<>("settings.behavior", HOME, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> THEME =
             new ScreenId<>("settings.theme", HOME, true, Params.Empty::fromArgs);
+    /** Backdrop image, panel transparency and frosted-glass controls. */
+    public static final ScreenId<SettingsState, Params.Empty> APPEARANCE =
+            new ScreenId<>("settings.appearance", THEME, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> PROMPTS =
             new ScreenId<>("settings.prompts", BEHAVIOR, true, Params.Empty::fromArgs);
     public static final ScreenId<SettingsState, Params.Empty> SECURITY =
@@ -75,7 +78,7 @@ public final class SettingsScreens {
      */
     public static void register(ScreenRegistry registry) {
         registry.register(HOME).register(INPUT).register(OUTPUT)
-                .register(BEHAVIOR).register(THEME).register(ABOUT).register(LICENSES)
+                .register(BEHAVIOR).register(THEME).register(APPEARANCE).register(ABOUT).register(LICENSES)
                 .register(PROMPTS).register(SECURITY).register(ADVANCED).register(KEEP_ALIVE).register(NOTIFICATION).register(STORAGE).register(ERROR_LOGS).register(DATA).register(STATS).register(MCP).register(TOOL_SETTINGS).register(SSH).register(TERMUX).register(TUTORIAL).register(MEMORY).register(PHONE_CONTROL).register(EXTENSIONS).register(TOOL_PREVIEW);
     }
 }

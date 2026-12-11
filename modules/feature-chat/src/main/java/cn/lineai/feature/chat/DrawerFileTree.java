@@ -43,8 +43,12 @@ final class DrawerFileTree extends ScrollView {
     /** Fixed tree metrics: deepest indent level and per-level indent. */
     private static final int MAX_DEPTH = 5;
     private static final int INDENT_DP = 16;
-    private static final int XML_COLOR = Color.rgb(255, 159, 10);
-    private static final int JS_COLOR = Color.rgb(240, 219, 79);
+    /** Dark-theme tints for the two highlighted file families. */
+    private static final int XML_TINT_DARK = Color.rgb(255, 159, 10);
+    private static final int CODE_TINT_DARK = Color.rgb(240, 219, 79);
+    /** Light-theme tints: the same hues darkened until they read on a white tree. */
+    private static final int XML_TINT_LIGHT = Color.rgb(176, 98, 0);
+    private static final int CODE_TINT_LIGHT = Color.rgb(122, 102, 0);
     private static final String[] CODE_EXTENSIONS = {
             ".java", ".kt", ".js", ".ts", ".tsx", ".jsx", ".json", ".gradle"};
     private static final String[] TEXT_EXTENSIONS = {".md", ".txt", ".log"};
@@ -204,10 +208,10 @@ final class DrawerFileTree extends ScrollView {
             }
             String lower = node.name.toLowerCase(Locale.ROOT);
             if (lower.endsWith(".xml")) {
-                return new int[] {Icons.FILE_CODE, XML_COLOR};
+                return new int[] {Icons.FILE_CODE, tokens.isDark() ? XML_TINT_DARK : XML_TINT_LIGHT};
             }
             if (hasExtension(lower, CODE_EXTENSIONS)) {
-                return new int[] {Icons.FILE_CODE, JS_COLOR};
+                return new int[] {Icons.FILE_CODE, tokens.isDark() ? CODE_TINT_DARK : CODE_TINT_LIGHT};
             }
             if (hasExtension(lower, TEXT_EXTENSIONS)) {
                 return new int[] {Icons.FILE_TEXT, tokens.textSecondary};
