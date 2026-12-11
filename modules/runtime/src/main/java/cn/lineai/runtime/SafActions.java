@@ -31,6 +31,8 @@ public final class SafActions {
     public static final int REQUEST_ATTACH_FILE = 7407;
     /** Chat video attachment picker request code. */
     public static final int REQUEST_VIDEO = 7408;
+    /** Custom backdrop image picker request code. */
+    public static final int REQUEST_BACKDROP = 7409;
 
     /** Utility class; instantiation is not permitted. */
     private SafActions() {
@@ -65,6 +67,10 @@ public final class SafActions {
         }
         if (requestCode == REQUEST_MODEL_FILE) {
             importLocalModel(host, pages, uri);
+            return true;
+        }
+        if (requestCode == REQUEST_BACKDROP) {
+            BackdropActions.importImage(host, uri);
             return true;
         }
         return false;

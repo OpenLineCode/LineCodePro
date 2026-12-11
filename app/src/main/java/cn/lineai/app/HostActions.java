@@ -144,10 +144,15 @@ final class HostActions {
                     cn.lineai.feature.settings.UpdateChecker.latest();
             scheduler.main(() -> {
                 graph.settings().put("update.autoCheckedVersion", current);
+                if (activity.isFinishing() || activity.isDestroyed()) return;
                 if (release != null && cn.lineai.feature.settings.VersionNumbers
                         .isNewer(release.version, current)) {
-                    cn.lineai.feature.settings.UpdateDialog.show(activity, tokens, release,
-                            preferences, () -> openLink.accept(release.htmlUrl));
+                    try {
+                        cn.lineai.feature.settings.UpdateDialog.show(activity, tokens, release,
+                                preferences, () -> openLink.accept(release.htmlUrl));
+                    } catch (RuntimeException error) {
+                        android.util.Log.w("LineCodeUpdate", "cannot show release card", error);
+                    }
                 }
             });
         });

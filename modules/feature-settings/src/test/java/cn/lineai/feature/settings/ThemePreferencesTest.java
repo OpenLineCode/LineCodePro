@@ -48,6 +48,45 @@ public class ThemePreferencesTest {
         assertEquals(ThemePalette.coffee().bg, preferences.initial(true).bg);
     }
 
+    @Test public void backdropSettingsRoundTripThroughTheStore() {
+        Memory settings = new Memory();
+        ThemePreferences preferences = new ThemePreferences(settings, Scheduler.immediate());
+        assertEquals("", preferences.backdropPath());
+        assertFalse(preferences.frosted());
+        assertEquals(0, preferences.transparency());
+
+        preferences.saveBackdrop("/data/backdrop.img", true, 45, () -> {});
+        assertEquals("/data/backdrop.img", preferences.backdropPath());
+        assertTrue(preferences.frosted());
+        assertEquals(45, preferences.transparency());
+
+        preferences.saveBackdrop("", false, 0, () -> {});
+        assertEquals("", preferences.backdropPath());
+        assertFalse(preferences.frosted());
+        assertEquals(0, preferences.transparency());
+    }
+
+    @Test public void transparencyIsClampedAndFadesTheStartupPalette() {
+        Memory settings = new Memory();
+        ThemePreferences preferences = new ThemePreferences(settings, Scheduler.immediate());
+        preferences.saveTransparency(250, () -> {});
+        assertEquals("out-of-range writes clamp", 100, preferences.transparency());
+        int faded = preferences.initial(true).surfaceElevated;
+        assertTrue("the startup palette carries the stored fade",
+                ((faded >>> 24) & 0xFF) < ((ThemePalette.dark().surfaceElevated >>> 24) & 0xFF));
+
+        settings.values.put(ThemePreferences.TRANSPARENCY_KEY, "nonsense");
+        assertEquals(0, preferences.transparency());
+    }
+
+    @Test public void previewUsesTheRequestedTransparencyWithoutPersistingIt() {
+        Memory settings = new Memory();
+        ThemePreferences preferences = new ThemePreferences(settings, Scheduler.immediate());
+        int previewed = preferences.preview(60, true).surfaceElevated;
+        assertTrue(((previewed >>> 24) & 0xFF) < ((ThemePalette.dark().surfaceElevated >>> 24) & 0xFF));
+        assertEquals("preview must not write", 0, preferences.transparency());
+    }
+
     static final class Memory implements SettingsStore {
         final Map<String, String> values = new HashMap<>();
         public String get(String key, String fallback) { return values.getOrDefault(key, fallback); }

@@ -38,6 +38,7 @@ final class ChangedFilesBlock extends LinearLayout {
     private final TextView filesLabel;
     private final TextView review;
     private final IconButton chevron;
+    private IconButton glyph;
     private final LinearLayout files;
     private final List<ToolCallCardView> cards = new ArrayList<>();
     private Tokens tokens;
@@ -67,6 +68,7 @@ final class ChangedFilesBlock extends LinearLayout {
         icon.setIconColor(tokens.textSecondary);
         icon.setIconSizeDp(26, 18);
         icon.setClickable(false);
+        glyph = icon;
         header.addView(icon, new LayoutParams(Ui.dp(context, 26), Ui.dp(context, 32)));
         filesLabel = Ui.text(context, "", 14, tokens.text, Typeface.NORMAL);
         LayoutParams labelParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
@@ -135,6 +137,9 @@ final class ChangedFilesBlock extends LinearLayout {
         }
         if (chevron != null) {
             chevron.setIconColor(current.textTertiary);
+        }
+        if (glyph != null) {
+            glyph.setIconColor(current.textSecondary);
         }
         for (ToolCallCardView card : cards) {
             card.applyTokens(current);

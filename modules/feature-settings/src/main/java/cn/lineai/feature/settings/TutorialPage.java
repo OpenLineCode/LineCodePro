@@ -6,7 +6,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -26,7 +25,7 @@ import cn.lineai.ui.markdown.MarkdownLite;
 import cn.lineai.ui.tokens.Tokens;
 
 /**
- * Bundled simple/pro tutorials with a chapter selector and jump chips.
+ * Bundled simple/pro tutorials with a chapter selector and a vertical outline.
  *
  * <p>The simple document renders eagerly in fixed-size chunks so the page transition stays
  * responsive; the pro document is read and parsed on the first PRO selection.</p>
@@ -41,14 +40,14 @@ public final class TutorialPage extends SettingsPage {
     private static final int BLOCKS_PER_CHUNK = 24;
 
     private final String simpleMarkdown;
-    private final List<String> simpleSections;
+    private final List<TutorialSections.Node> simpleOutline;
     private final LinearLayout simpleRow;
     private final LinearLayout proRow;
-    private final LinearLayout chips;
+    private final TutorialOutline outline;
     private final MarkdownLite markdown;
     private Mode mode = Mode.SIMPLE;
     private String proMarkdown;
-    private List<String> proSections;
+    private List<TutorialSections.Node> proOutline;
     private String pendingSection;
     private ViewTreeObserver.OnPreDrawListener pendingScroll;
     private int pendingRestoreScroll = -1;
@@ -66,7 +65,7 @@ public final class TutorialPage extends SettingsPage {
         super(context, R.string.screen_tutorial_title, tokens, back);
         Ui.padding(content, 16, 12, 16, 100);
         simpleMarkdown = read(context, ASSET_SIMPLE);
-        simpleSections = TutorialSections.parse(simpleMarkdown);
+        simpleOutline = TutorialSections.tree(simpleMarkdown);
 
         LinearLayout selector = new LinearLayout(context);
         selector.setOrientation(LinearLayout.VERTICAL);
@@ -85,20 +84,19 @@ public final class TutorialPage extends SettingsPage {
         subtitleParams.bottomMargin = Ui.dp(context, 12);
         content.addView(subtitle, subtitleParams);
 
-        HorizontalScrollView chipScroll = new HorizontalScrollView(context);
-        chipScroll.setHorizontalScrollBarEnabled(false);
-        chips = new LinearLayout(context);
-        chipScroll.addView(chips, new HorizontalScrollView.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams chipParams = new LayoutParams(-1, -2);
-        chipParams.bottomMargin = Ui.dp(context, 12);
-        content.addView(chipScroll, chipParams);
+        outline = new TutorialOutline(context, theme);
+        LinearLayout.LayoutParams outlineParams = new LayoutParams(-1, -2);
+        outlineParams.bottomMargin = Ui.dp(context, 12);
+        content.addView(outline, outlineParams);
 
         markdown = new MarkdownLite(context, tokens);
         markdown.setCodeWrapEnabled(true);
         content.addView(markdown, new LayoutParams(-1, -2));
         theme.bind(t -> {
             selector.setBackground(Ui.roundedStroke(context, t.surfaceElevated, 16, t.borderLight));
+            subtitle.setTextColor(t.textSecondary);
             markdown.applyTheme(t);
+            refreshSelector();
         });
         render();
     }
@@ -110,7 +108,7 @@ public final class TutorialPage extends SettingsPage {
         render();
     }
 
-    /** Re-renders the current document incrementally and rebuilds the section chips. */
+    /** Re-renders the current document incrementally and rebuilds the outline tree. */
     private void render() {
         pendingSection = null;
         renderComplete = false;
@@ -118,7 +116,7 @@ public final class TutorialPage extends SettingsPage {
         markdown.renderIncremental(currentMarkdown(), theme.current(), BLOCKS_PER_CHUNK,
                 this::onRenderComplete);
         refreshSelector();
-        rebuildChips();
+        rebuildOutline();
     }
 
     /** Returns the markdown of the active variant, loading the pro asset on first use. */
@@ -132,15 +130,15 @@ public final class TutorialPage extends SettingsPage {
         return simpleMarkdown;
     }
 
-    /** Returns the section titles of the active variant, parsed lazily and cached. */
-    private List<String> currentSections() {
+    /** Returns the outline of the active variant, parsed lazily and cached. */
+    private List<TutorialSections.Node> currentOutline() {
         if (mode == Mode.PRO) {
-            if (proSections == null) {
-                proSections = TutorialSections.parse(currentMarkdown());
+            if (proOutline == null) {
+                proOutline = TutorialSections.tree(currentMarkdown());
             }
-            return proSections;
+            return proOutline;
         }
-        return simpleSections;
+        return simpleOutline;
     }
 
     /** Restyles the selector rows to reflect the active variant. */
@@ -151,11 +149,13 @@ public final class TutorialPage extends SettingsPage {
 
     /** Applies the active or inactive visual treatment to a selector row. */
     private void style(LinearLayout row, boolean active) {
-        row.setBackgroundColor(active ? theme.current().accentMuted : android.graphics.Color.TRANSPARENT);
+        Tokens tokens = theme.current();
+        row.setBackgroundColor(active ? tokens.accentMuted : android.graphics.Color.TRANSPARENT);
         View check = row.getChildAt(row.getChildCount() - 1);
         check.setVisibility(active ? View.VISIBLE : View.GONE);
-        TextView title = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
-        title.setTextColor(active ? theme.current().accent : theme.current().text);
+        LinearLayout labels = (LinearLayout) row.getChildAt(0);
+        ((TextView) labels.getChildAt(0)).setTextColor(active ? tokens.accent : tokens.text);
+        ((TextView) labels.getChildAt(1)).setTextColor(active ? tokens.accent : tokens.textTertiary);
     }
 
     /** Builds one selectable variant row with a check indicator. */
@@ -187,24 +187,9 @@ public final class TutorialPage extends SettingsPage {
         return row;
     }
 
-    /** Rebuilds the horizontally scrollable jump chips from the active section titles. */
-    private void rebuildChips() {
-        Context context = getContext();
-        Tokens tokens = theme.current();
-        chips.removeAllViews();
-        List<String> sections = currentSections();
-        for (int i = 0; i < sections.size(); i++) {
-            String title = sections.get(i);
-            TextView chip = Ui.bold(context, (i + 1) + " " + TutorialSections.shortTitle(title),
-                    Tokens.FONT_XS, tokens.textSecondary);
-            chip.setGravity(Gravity.CENTER);
-            chip.setBackground(Ui.roundedStroke(context, tokens.surfaceElevated, 14, tokens.borderLight));
-            chip.setPadding(Ui.dp(context, 12), Ui.dp(context, 5), Ui.dp(context, 12), Ui.dp(context, 5));
-            chip.setOnClickListener(v -> requestSection(title));
-            LinearLayout.LayoutParams params = new LayoutParams(-2, -2);
-            if (i > 0) params.leftMargin = Ui.dp(context, 8);
-            chips.addView(chip, params);
-        }
+    /** Rebuilds the vertical outline from the active document's heading tree. */
+    private void rebuildOutline() {
+        outline.setDocument(currentOutline(), this::requestSection);
     }
 
     /** Scrolls to a section immediately, or defers the request until rendering completes. */

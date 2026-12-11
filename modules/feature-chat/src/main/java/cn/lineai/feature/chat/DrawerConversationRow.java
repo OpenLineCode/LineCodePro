@@ -32,7 +32,7 @@ final class DrawerConversationRow extends LinearLayout {
         void onDelete(String conversationId);
     }
 
-    private final Tokens tokens;
+    private Tokens tokens;
     private final TextView title;
     private final TextView time;
     private final IconButton trash;
@@ -95,7 +95,7 @@ final class DrawerConversationRow extends LinearLayout {
         callback = value;
     }
 
-    /** Applies the selected or plain card styling. */
+    /** Applies the selected or plain card styling from the drawer's live snapshot. */
     void restyle() {
         setBackground(Ui.roundedStroke(getContext(),
                 selected ? tokens.inputBg : tokens.surfaceElevated, 12,
@@ -103,6 +103,12 @@ final class DrawerConversationRow extends LinearLayout {
         title.setTextColor(tokens.text);
         time.setTextColor(tokens.textTertiary);
         trash.setIconColor(tokens.textTertiary);
+    }
+
+    /** Adopts the palette of the owning drawer before {@link #restyle} runs. */
+    void applyTokens(Tokens current) {
+        tokens = current;
+        restyle();
     }
 
     private int dp(float value) {

@@ -14,7 +14,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -87,6 +86,8 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
     private final Scope scope = new Scope();
     private ErrorCode lastSettingsError;
     private Dialog dialog;
+    private FrameLayout root;
+    private cn.lineai.ui.kit.BackdropView backdrop;
 
     /** Builds the chat view, overlay host and back stack; restores saved navigation. */
     @Override protected void onCreate(Bundle saved) {
@@ -98,9 +99,13 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         showCrashIfNeeded();
         importCrashLog();
         tokens = graph.theme().current();
-        configureWindow();
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(tokens.bg);
+        WindowChrome.apply(getWindow());
+        WindowChrome.applySystemBars(getWindow(), tokens.isDark());
+        root = new FrameLayout(this);
+        paintRoot(tokens);
+        backdrop = new cn.lineai.ui.kit.BackdropView(this);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        cn.lineai.runtime.BackdropActions.load(this, backdrop);
         chat = new ChatScreenView(this, graph.chat(), tokens);
         chat.setHost(this);
         // The registry publishes on observe, so wire it after the view exists; scope-tracked.
@@ -110,7 +115,7 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         overlay.setClickable(true);
         overlay.setVisibility(View.GONE);
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
-        installInsets(overlay);
+        WindowChrome.installInsets(overlay);
         setContentView(root);
         HostActions.maybeAutoCheckUpdates(this, tokens, graph, this::openLink);
         ScreenRegistry registry = new ScreenRegistry().register(CHAT).register(cn.lineai.runtime.PageFactory.BROWSER);
@@ -134,41 +139,20 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         }
         scope.track(graph.theme().observe(t -> {
             tokens = t;
-            root.setBackgroundColor(t.bg);
+            paintRoot(t);
+            WindowChrome.applySystemBars(getWindow(), t.isDark());
             chat.applyTokens(t);
             screens.applyTokens(t);
+            cn.lineai.runtime.BackdropActions.load(this, backdrop);
         }));
         scope.track(graph.preferences().observe(this::settingsChanged));
         graph.chat().setModelMissingHandler(this::onOpenModelSettings);
     }
 
-    /** Edge-to-edge window configuration with transparent system bars. */
-    private void configureWindow() {
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
-        else window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.setNavigationBarContrastEnforced(false);
-            window.setStatusBarContrastEnforced(false);
-        }
-    }
-
-    /** Pads the overlay for system bars and the keyboard on every API level. */
-    private void installInsets(FrameLayout overlay) {
-        overlay.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
-                        | android.view.WindowInsets.Type.displayCutout());
-                android.graphics.Insets ime = insets.getInsets(android.view.WindowInsets.Type.ime());
-                overlay.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
-            } else {
-                overlay.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            }
-            return insets;
-        });
+    /** Paints the window backdrop: a flat colour, or nothing at all behind a custom image. */
+    private void paintRoot(Tokens current) {
+        boolean hasBackdrop = !graph.themePreferences().backdropPath().isEmpty();
+        root.setBackgroundColor(hasBackdrop ? Color.TRANSPARENT : current.bg);
     }
 
     /** Screen-host factory hook delegating to the page factory. */
@@ -483,6 +467,16 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
     /** Launches the document picker for GGUF model files. */
     @Override public void pickLocalModelFile() {
         HostActions.pickDocument(this, "*/*", null, cn.lineai.runtime.SafActions.REQUEST_MODEL_FILE);
+    }
+
+    /** Launches the image picker for a custom backdrop. */
+    @Override public void pickBackdropImage() {
+        HostActions.pickVisualMedia(this, "image/*", cn.lineai.runtime.SafActions.REQUEST_BACKDROP);
+    }
+
+    /** Deletes the imported backdrop and republishes the palette. */
+    @Override public void clearBackdropImage() {
+        cn.lineai.runtime.BackdropActions.clear(this);
     }
 
     /** Adds an image path to the chat composer attachments. */

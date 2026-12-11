@@ -823,6 +823,10 @@
     <string name="screen_tutorial_pro_desc">For experienced developers, covering architecture, protocols, extensions and security details</string>
     <string name="screen_tutorial_fallback">Tutorial content failed to load. Please reinstall LineCode Pro and try again.</string>
     <string name="screen_tutorial_loading_error">Unable to read tutorial file</string>
+    <string name="screen_tutorial_toc">Contents</string>
+    <string name="screen_tutorial_toc_count">%1$d chapters</string>
+    <string name="screen_tutorial_expand_all">Expand all</string>
+    <string name="screen_tutorial_collapse_all">Collapse all</string>
 
     <string name="screen_licenses_commonmark_core">commonmark-java core</string>
     <string name="screen_licenses_commonmark_gfm">commonmark-java GFM tables</string>
@@ -978,6 +982,23 @@
     <string name="screen_theme_color_default_starter">#F2F2F7</string>
     <string name="screen_theme_color_default_dark_starter">#151515</string>
     <string name="screen_theme_color_default_coffee_starter">#EFE4D4</string>
+    <string name="screen_theme_appearance_title">Backdrop &amp; transparency</string>
+    <string name="screen_theme_appearance_desc">Set a custom backdrop image, UI transparency and the frosted-glass effect</string>
+    <string name="screen_appearance_title">Backdrop &amp; appearance</string>
+    <string name="screen_appearance_backdrop_section">Backdrop image</string>
+    <string name="screen_appearance_backdrop_title">Custom backdrop</string>
+    <string name="screen_appearance_backdrop_desc">Pick an image from the gallery and use it behind the whole app.</string>
+    <string name="screen_appearance_backdrop_set">Backdrop image set, tap to replace</string>
+    <string name="screen_appearance_backdrop_none">No backdrop image, tap to choose</string>
+    <string name="screen_appearance_backdrop_remove">Remove backdrop image</string>
+    <string name="screen_appearance_backdrop_remove_desc">Delete the imported image and go back to a flat background</string>
+    <string name="screen_appearance_display_section">Display</string>
+    <string name="screen_appearance_transparency_title">UI transparency</string>
+    <string name="screen_appearance_transparency_unit">%</string>
+    <string name="screen_appearance_transparency_desc">Higher values make panels more transparent and the backdrop clearer. Text stays opaque.</string>
+    <string name="screen_appearance_frosted_title">Frosted glass</string>
+    <string name="screen_appearance_frosted_desc">Blur the backdrop image for a frosted-glass look.</string>
+    <string name="backdrop_import_failed">Could not import this image</string>
     <string name="screen_theme_color_hex_placeholder">#RRGGBB</string>
     <string name="screen_theme_color_hex_hint">Please enter #RRGGBB</string>
 

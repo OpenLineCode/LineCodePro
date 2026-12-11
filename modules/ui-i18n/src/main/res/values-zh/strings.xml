@@ -822,6 +822,10 @@
     <string name="screen_tutorial_pro_desc">面向有经验的开发者，覆盖架构、协议、扩展与安全细节</string>
     <string name="screen_tutorial_fallback">教程内容加载失败，请重新安装 LineCode Pro 后再试。</string>
     <string name="screen_tutorial_loading_error">无法读取教程文件</string>
+    <string name="screen_tutorial_toc">章节目录</string>
+    <string name="screen_tutorial_toc_count">共 %1$d 节</string>
+    <string name="screen_tutorial_expand_all">全部展开</string>
+    <string name="screen_tutorial_collapse_all">全部折叠</string>
 
     <string name="screen_licenses_title">开源许可</string>
     <string name="screen_licenses_commonmark_core">commonmark-java core</string>
@@ -979,6 +983,23 @@
     <string name="screen_theme_color_default_starter">#F2F2F7</string>
     <string name="screen_theme_color_default_dark_starter">#151515</string>
     <string name="screen_theme_color_default_coffee_starter">#EFE4D4</string>
+    <string name="screen_theme_appearance_title">背景与透明度</string>
+    <string name="screen_theme_appearance_desc">设置自定义背景图片、UI 透明度与磨砂效果</string>
+    <string name="screen_appearance_title">背景与外观</string>
+    <string name="screen_appearance_backdrop_section">背景图片</string>
+    <string name="screen_appearance_backdrop_title">自定义背景</string>
+    <string name="screen_appearance_backdrop_desc">从相册选择一张图片，作为整个界面的背景。</string>
+    <string name="screen_appearance_backdrop_set">已设置背景图片，点按可更换</string>
+    <string name="screen_appearance_backdrop_none">未设置背景图片，点按选择</string>
+    <string name="screen_appearance_backdrop_remove">移除背景图片</string>
+    <string name="screen_appearance_backdrop_remove_desc">删除已导入的图片并恢复纯色背景</string>
+    <string name="screen_appearance_display_section">显示</string>
+    <string name="screen_appearance_transparency_title">UI 透明度</string>
+    <string name="screen_appearance_transparency_unit">%</string>
+    <string name="screen_appearance_transparency_desc">数值越大，面板越透明，背景图片越清晰；文字始终保持不透明。</string>
+    <string name="screen_appearance_frosted_title">磨砂效果</string>
+    <string name="screen_appearance_frosted_desc">模糊背景图片，呈现磨砂玻璃质感。</string>
+    <string name="backdrop_import_failed">无法导入这张图片</string>
     <string name="screen_theme_color_hex_placeholder">#RRGGBB</string>
     <string name="screen_theme_color_hex_hint">请输入 #RRGGBB</string>
 

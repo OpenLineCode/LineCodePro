@@ -19,9 +19,10 @@ public final class UpdateChecker {
 
     /** Public GitHub endpoint serving the latest published release. */
     public static final String LATEST_RELEASE_URL =
-            "https://api.github.com/repos/LangLang03/LineCodePro/releases/latest";
+            "https://api.github.com/repos/OpenLineCode/LineCodePro/releases/latest";
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 15_000;
+    private static final int MAX_REDIRECTS = 3;
     private static final String USER_AGENT = "LineCodePro-Android";
     private static final String ACCEPT = "application/vnd.github+json";
 
@@ -32,28 +33,45 @@ public final class UpdateChecker {
     /**
      * Performs a blocking fetch of the latest published release.
      *
+     * <p>Repository renames answer with a redirect, so the request walks at most a few hops before
+     * giving up. Every failure, including an unreadable payload, is reported as a null release.</p>
+     *
      * @return the parsed release, or null when the request fails, no release exists or the payload
      *     cannot be parsed
      */
     public static ReleaseInfo latest() {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(LATEST_RELEASE_URL).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestProperty("Accept", ACCEPT);
-            connection.setRequestProperty("User-Agent", USER_AGENT);
-            int status = connection.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK) return null;
-            return parse(read(connection.getInputStream()));
-        } catch (IOException error) {
-            return null;
-        } catch (RuntimeException error) {
-            return null;
-        } finally {
-            if (connection != null) connection.disconnect();
+        String target = LATEST_RELEASE_URL;
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(target).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                connection.setReadTimeout(READ_TIMEOUT_MS);
+                connection.setRequestProperty("Accept", ACCEPT);
+                connection.setRequestProperty("User-Agent", USER_AGENT);
+                int status = connection.getResponseCode();
+                if (isRedirect(status)) {
+                    String location = connection.getHeaderField("Location");
+                    if (location == null || location.isEmpty()) return null;
+                    target = new URL(new URL(target), location).toString();
+                    continue;
+                }
+                if (status != HttpURLConnection.HTTP_OK) return null;
+                return parse(read(connection.getInputStream()));
+            } catch (IOException | RuntimeException error) {
+                return null;
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
         }
+        return null;
+    }
+
+    /** True for the HTTP status codes that ask the client to fetch another address. */
+    private static boolean isRedirect(int status) {
+        return status == 301 || status == 302 || status == 303
+                || status == 307 || status == 308;
     }
 
     /**

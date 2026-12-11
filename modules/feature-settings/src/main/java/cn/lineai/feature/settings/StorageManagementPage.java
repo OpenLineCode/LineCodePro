@@ -18,7 +18,8 @@ import cn.lineai.ui.tokens.ThemeBinder;
 import cn.lineai.ui.tokens.Tokens;
 
 /** Storage usage summary with per-category sizes and a refresh action. */
-public final class StorageManagementPage extends LinearLayout {
+public final class StorageManagementPage extends LinearLayout
+        implements cn.lineai.ui.tokens.TokenAware {
 
     /** Host callback triggered when the page needs fresh statistics. */
     public interface Listener {
@@ -164,6 +165,15 @@ public final class StorageManagementPage extends LinearLayout {
         LinearLayout.LayoutParams params = new LayoutParams(-1, -2);
         params.bottomMargin = Ui.dp(context, 8);
         return params;
+    }
+
+    /**
+     * Restyles the page chrome and the summary card for a new palette.
+     *
+     * @param tokens replacement palette snapshot
+     */
+    @Override public void applyTokens(Tokens tokens) {
+        theme.apply(tokens);
     }
 
     /**

@@ -462,7 +462,7 @@ public final class DrawerPanel extends FrameLayout {
         for (int i = 0; i < conversationList.getChildCount(); i++) {
             View child = conversationList.getChildAt(i);
             if (child instanceof DrawerConversationRow) {
-                ((DrawerConversationRow) child).restyle();
+                ((DrawerConversationRow) child).applyTokens(tokens);
             }
         }
     }

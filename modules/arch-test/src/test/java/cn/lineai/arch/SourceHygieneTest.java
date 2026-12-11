@@ -27,6 +27,14 @@ public class SourceHygieneTest {
                     + "(?!final\\b)(?:volatile\\s+)?(?:[\\w.$<>\\[\\]]+\\s+)+(\\w+)\\s*(?:=|;)");
     private static final Pattern EMPTY_CATCH = Pattern.compile(
             "catch\\s*\\([^)]*\\)\\s*\\{\\s*\\}");
+    /**
+     * A method whose whole body is an unqualified call to a method of the same name, e.g.
+     * {@code public void back() { back(); }}. Inside an anonymous-class override that shape
+     * resolves to the override itself and recurses until the stack overflows, which is exactly
+     * how the About page crashed when the user tapped "check for updates".
+     */
+    private static final Pattern SELF_RECURSION = Pattern.compile(
+            "\\b(\\w+)\\s*\\([^)]*\\)\\s*\\{\\s*(\\w+)\\s*\\(\\s*\\)\\s*;\\s*\\}");
     private static final Pattern RAW_JSON = Pattern.compile("rawJson|raw_json");
     /** A Java string literal that starts with {@code {"} — i.e. a hand-written JSON object. */
     private static final Pattern JSON_OBJECT_LITERAL = Pattern.compile("^\"\\{\\s*\\\\\"");
@@ -114,6 +122,22 @@ public class SourceHygieneTest {
             }
         }
         assertEquals("Empty catch blocks:\n" + violations, 0, violations.length());
+    }
+
+    @Test
+    public void noSelfRecursiveMethodBodies() {
+        StringBuilder violations = new StringBuilder();
+        for (File file : scannedFiles()) {
+            String source = Modules.codeOnly(Modules.read(file));
+            Matcher matcher = SELF_RECURSION.matcher(source);
+            while (matcher.find()) {
+                if (!matcher.group(1).equals(matcher.group(2))) continue;
+                violations.append(Modules.location(file, source, matcher.start()))
+                        .append(' ').append(matcher.group(1)).append('\n');
+            }
+        }
+        assertEquals("Self-recursive method bodies (qualify the outer call with "
+                + "Outer.this.method()):\n" + violations, 0, violations.length());
     }
 
     @Test

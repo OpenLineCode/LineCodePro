@@ -71,6 +71,12 @@ public interface PageHost extends cn.lineai.feature.chat.ChatHost {
     /** Launches the SAF picker for a local GGUF model file. */
     void pickLocalModelFile();
 
+    /** Launches the system image picker for a custom backdrop image. */
+    void pickBackdropImage();
+
+    /** Deletes the imported backdrop image and republishes the theme without it. */
+    void clearBackdropImage();
+
     /** Launches the SAF picker for a skill archive import. */
     void pickSkillArchive();
 

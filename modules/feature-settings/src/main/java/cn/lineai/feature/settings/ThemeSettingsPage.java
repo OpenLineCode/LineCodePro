@@ -47,38 +47,8 @@ public final class ThemeSettingsPage extends SettingsPage {
             new Mode(ThemePalette.MODE_CUSTOM, R.string.screen_theme_custom, R.string.screen_theme_custom_desc, Icons.PAINTBRUSH)
     };
 
-    private static final Field[] FIELDS = {
-            new Field(ThemePalette.KEY_BG, R.string.screen_theme_color_background, R.string.screen_theme_color_background_desc),
-            new Field(ThemePalette.KEY_SURFACE, R.string.screen_theme_color_surface, R.string.screen_theme_color_surface_desc),
-            new Field(ThemePalette.KEY_SURFACE_ELEVATED, R.string.screen_theme_color_panel, R.string.screen_theme_color_panel_desc),
-            new Field(ThemePalette.KEY_SURFACE_LIGHT, R.string.screen_theme_color_panel_light, R.string.screen_theme_color_panel_light_desc),
-            new Field(ThemePalette.KEY_INPUT_BG, R.string.screen_theme_color_input, R.string.screen_theme_color_input_desc),
-            new Field(ThemePalette.KEY_TEXT, R.string.screen_theme_color_text, R.string.screen_theme_color_text_desc),
-            new Field(ThemePalette.KEY_TEXT_SECONDARY, R.string.screen_theme_color_text_secondary, R.string.screen_theme_color_text_secondary_desc),
-            new Field(ThemePalette.KEY_TEXT_TERTIARY, R.string.screen_theme_color_text_tertiary, R.string.screen_theme_color_text_tertiary_desc),
-            new Field(ThemePalette.KEY_TEXT_ON_COLOR, R.string.screen_theme_color_text_on_color, R.string.screen_theme_color_text_on_color_desc),
-            new Field(ThemePalette.KEY_ACCENT, R.string.screen_theme_color_accent, R.string.screen_theme_color_accent_desc),
-            new Field(ThemePalette.KEY_USER_BUBBLE, R.string.screen_theme_color_user_bubble, R.string.screen_theme_color_user_bubble_desc),
-            new Field(ThemePalette.KEY_AI_BUBBLE, R.string.screen_theme_color_ai_bubble, R.string.screen_theme_color_ai_bubble_desc),
-            new Field(ThemePalette.KEY_BORDER, R.string.screen_theme_color_border, R.string.screen_theme_color_border_desc),
-            new Field(ThemePalette.KEY_BORDER_LIGHT, R.string.screen_theme_color_border_light, R.string.screen_theme_color_border_light_desc),
-            new Field(ThemePalette.KEY_CODE_BG, R.string.screen_theme_color_code_background, R.string.screen_theme_color_code_background_desc),
-            new Field(ThemePalette.KEY_CODE_BORDER, R.string.screen_theme_color_code_border, R.string.screen_theme_color_code_border_desc),
-            new Field(ThemePalette.KEY_DANGER, R.string.screen_theme_color_danger, R.string.screen_theme_color_danger_desc),
-            new Field(ThemePalette.KEY_WARNING, R.string.screen_theme_color_warning, R.string.screen_theme_color_warning_desc),
-            new Field(ThemePalette.KEY_SUCCESS, R.string.screen_theme_color_success, R.string.screen_theme_color_success_desc)
-    };
-
-    private static final String[] SWATCHES = {
-            "#F4EFE6", "#FBF7EF", "#EEE5D8", "#E7DCCA",
-            "#2B2118", "#6C5A49", "#9B8976", "#D97757",
-            "#B86F50", "#EFE4D4", "#DDD0BF", "#6A7F46",
-            "#0A0A0A", "#1C1C1E", "#FFFFFF", "#0A84FF",
-            "#1E1E1E", "#252526", "#007ACC", "#D4D4D4",
-            "#0D1117", "#161B22", "#2F81F7", "#E6EDF3",
-            "#282828", "#FABD2F", "#EBDBB2", "#458588",
-            "#64D2FF", "#FFD60A", "#30D158", "#FF453A"
-    };
+    private static final ThemeColorCatalog.Field[] FIELDS = ThemeColorCatalog.FIELDS;
+    private static final String[] SWATCHES = ThemeColorCatalog.SWATCHES;
 
     private final LinkedHashMap<String, String> draft = new LinkedHashMap<>();
     private final Map<String, String> savedColors;
@@ -101,13 +71,15 @@ public final class ThemeSettingsPage extends SettingsPage {
     private String activeKey = ThemePalette.KEY_ACCENT;
     private String activeStarter;
     private Tokens rendered;
+    private final Runnable onAppearance;
 
     /** Creates the page; this file sits near the 600-line guard, so members keep one-line docs. */
     public ThemeSettingsPage(Context context, Tokens tokens, Runnable back, String mode,
                              Map<String, String> savedColors, Consumer<String> onModeChanged,
-                             Consumer<Map<String, String>> onSaveColors) {
+                             Consumer<Map<String, String>> onSaveColors, Runnable onAppearance) {
         super(context, R.string.screen_theme_section_themes, tokens, back);
         this.mode = ThemePalette.normalizeMode(mode);
+        this.onAppearance = onAppearance;
         this.rendered = tokens;
         this.savedColors = new LinkedHashMap<>(savedColors == null ? Collections.<String, String>emptyMap() : savedColors);
         this.onModeChanged = onModeChanged;
@@ -117,6 +89,7 @@ public final class ThemeSettingsPage extends SettingsPage {
 
         saveAction = buildSaveAction();
         addModes();
+        addAppearanceEntry();
         addCustomHeader();
         starterPanel = panel();
         addPanel(starterPanel);
@@ -187,6 +160,20 @@ public final class ThemeSettingsPage extends SettingsPage {
         }
     }
 
+    /** Adds the entry row that opens the backdrop and transparency screen. */
+    private void addAppearanceEntry() {
+        Context context = getContext();
+        PreferenceRow row = new PreferenceRow(context, theme, PreferenceRow.Style.ACTION,
+                Icons.IMAGE, R.string.screen_theme_appearance_title,
+                R.string.screen_theme_appearance_desc);
+        row.setOnClickListener(v -> onAppearance.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        params.leftMargin = params.rightMargin = Ui.dp(context, 16);
+        params.topMargin = Ui.dp(context, 16);
+        content.addView(row, params);
+    }
+
     /** Adds the custom-colors header row holding the reset and save actions. */
     private void addCustomHeader() {
         Context context = getContext();
@@ -220,6 +207,11 @@ public final class ThemeSettingsPage extends SettingsPage {
         params.topMargin = Ui.dp(context, 20);
         params.bottomMargin = Ui.dp(context, 8);
         content.addView(header, params);
+        theme.bind(t -> {
+            title.setTextColor(t.textTertiary);
+            reset.setIconColor(t.textSecondary);
+            reset.setBackground(Ui.rounded(getContext(), t.surfaceLight, 17));
+        });
     }
 
     /** Builds the save button; taps are rejected while any draft value is an invalid hex color. */
@@ -258,7 +250,7 @@ public final class ThemeSettingsPage extends SettingsPage {
         previewBubble.setBackground(Ui.rounded(getContext(), aiBubble, 8));
         previewTitle.setTextColor(color(ThemePalette.KEY_TEXT));
         previewText.setTextColor(color(ThemePalette.KEY_TEXT_SECONDARY));
-        previewPill.setTextColor(ThemePalette.customDefault().textOnColor);
+        previewPill.setTextColor(color(ThemePalette.KEY_TEXT_ON_COLOR));
         previewPill.setBackground(Ui.rounded(getContext(), color(ThemePalette.KEY_ACCENT), 999));
         updateSaveAction();
         refreshStarterPanel();
@@ -313,7 +305,7 @@ public final class ThemeSettingsPage extends SettingsPage {
         int[] colors = {palette.bg, palette.aiBubble, palette.accent};
         for (int i = 0; i < colors.length; i++) {
             android.view.View chip = new android.view.View(context);
-            chip.setBackground(Ui.roundedStroke(context, colors[i], 9, Color.argb(32, 0, 0, 0)));
+            chip.setBackground(Ui.roundedStroke(context, colors[i], 9, rendered.borderLight));
             LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(Ui.dp(context, 18), Ui.dp(context, 18));
             if (i > 0) chipParams.leftMargin = Ui.dp(context, -4);
             chips.addView(chip, chipParams);
@@ -378,14 +370,14 @@ public final class ThemeSettingsPage extends SettingsPage {
         editorGroup.removeAllViews();
         editorGroup.setBackground(Ui.rounded(context, rendered.surfaceElevated, 12));
         for (int i = 0; i < FIELDS.length; i++) {
-            Field field = FIELDS[i];
+            ThemeColorCatalog.Field field = FIELDS[i];
             editorGroup.addView(colorRow(field, i < FIELDS.length - 1),
                     new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
     }
 
     /** Builds one editor row with a live preview and a validating hex input. */
-    private android.view.View colorRow(Field field, boolean divider) {
+    private android.view.View colorRow(ThemeColorCatalog.Field field, boolean divider) {
         Context context = getContext();
         LinearLayout wrapper = new LinearLayout(context);
         wrapper.setOrientation(LinearLayout.VERTICAL);
@@ -511,7 +503,7 @@ public final class ThemeSettingsPage extends SettingsPage {
 
     /** Resolves the localized label of a palette key, falling back to the raw key. */
     private String labelFor(String key) {
-        for (Field field : FIELDS) {
+        for (ThemeColorCatalog.Field field : FIELDS) {
             if (field.key.equals(key)) return getContext().getString(field.label);
         }
         return key;
@@ -524,6 +516,7 @@ public final class ThemeSettingsPage extends SettingsPage {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(Ui.rounded(context, rendered.surfaceElevated, 12));
         Ui.padding(panel, 12, 12, 12, 12);
+        theme.bind(t -> panel.setBackground(Ui.rounded(context, t.surfaceElevated, 12)));
         return panel;
     }
 
@@ -555,9 +548,16 @@ public final class ThemeSettingsPage extends SettingsPage {
         if ("saved".equals(id)) {
             return themeDraft(ThemePalette.customDefault(), savedColors);
         }
-        if (ThemePalette.MODE_LIGHT.equals(id)) values.put(ThemePalette.KEY_CODE_BG, "#F2F2F7");
-        else if (ThemePalette.MODE_DARK.equals(id)) values.put(ThemePalette.KEY_CODE_BG, "#151515");
-        else if (ThemePalette.MODE_COFFEE.equals(id)) values.put(ThemePalette.KEY_CODE_BG, "#EFE4D4");
+        if (ThemePalette.MODE_LIGHT.equals(id)) {
+            values.put(ThemePalette.KEY_CODE_BG,
+                    getContext().getString(R.string.screen_theme_color_default_starter));
+        } else if (ThemePalette.MODE_DARK.equals(id)) {
+            values.put(ThemePalette.KEY_CODE_BG,
+                    getContext().getString(R.string.screen_theme_color_default_dark_starter));
+        } else if (ThemePalette.MODE_COFFEE.equals(id)) {
+            values.put(ThemePalette.KEY_CODE_BG,
+                    getContext().getString(R.string.screen_theme_color_default_coffee_starter));
+        }
         return values;
     }
 
@@ -580,19 +580,6 @@ public final class ThemeSettingsPage extends SettingsPage {
             this.label = label;
             this.description = description;
             this.icon = icon;
-        }
-    }
-
-    /** One editable palette key with its label and description resources. */
-    private static final class Field {
-        final String key;
-        final int label;
-        final int description;
-        /** Creates a field descriptor. */
-        Field(String key, int label, int description) {
-            this.key = key;
-            this.label = label;
-            this.description = description;
         }
     }
 }

@@ -20,7 +20,7 @@ import cn.lineai.ui.tokens.Tokens;
  * children. The class also owns the scroll-restore convention used by the navigation host when a
  * page returns from the back stack.</p>
  */
-public class SettingsPage extends LinearLayout {
+public class SettingsPage extends LinearLayout implements cn.lineai.ui.tokens.TokenAware {
     /** Binder shared with every child; subclasses must register new views on it. */
     public final ThemeBinder theme;
     /** Vertical content column inside {@link #scroll}; children are appended, never replaced. */
@@ -102,7 +102,7 @@ public class SettingsPage extends LinearLayout {
      * @param tokens replacement palette snapshot; must carry the same layout-affecting metrics as
      *     the original because views are restyled, not rebuilt
      */
-    public void applyTokens(Tokens tokens) {
+    @Override public void applyTokens(Tokens tokens) {
         theme.apply(tokens);
     }
 

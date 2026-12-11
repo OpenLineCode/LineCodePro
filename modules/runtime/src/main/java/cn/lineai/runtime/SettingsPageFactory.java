@@ -3,7 +3,6 @@ package cn.lineai.runtime;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.view.View;
-import android.widget.Toast;
 
 import cn.lineai.core.kernel.time.Scheduler;
 import cn.lineai.core.model.ModelProfile;
@@ -13,6 +12,7 @@ import cn.lineai.data.api.UsageStats;
 import cn.lineai.feature.extensions.ExtensionScreens;
 import cn.lineai.feature.settings.AboutPage;
 import cn.lineai.feature.settings.AdvancedFeaturesPage;
+import cn.lineai.feature.settings.AppearanceSettingsPage;
 import cn.lineai.feature.settings.BehaviorSettingsPage;
 import cn.lineai.feature.settings.DataSettingsPage;
 import cn.lineai.feature.settings.ErrorLogsPage;
@@ -28,7 +28,6 @@ import cn.lineai.feature.settings.PhoneControlPage;
 import cn.lineai.feature.settings.PhoneControlPreferences;
 import cn.lineai.feature.settings.PromptTemplatesCatalog;
 import cn.lineai.feature.settings.PromptTemplatesPage;
-import cn.lineai.feature.settings.ReleaseInfo;
 import cn.lineai.feature.settings.SecuritySettingsPage;
 import cn.lineai.feature.settings.SettingsHome;
 import cn.lineai.feature.settings.SettingsScreens;
@@ -41,10 +40,6 @@ import cn.lineai.feature.settings.ThemeSettingsPage;
 import cn.lineai.feature.settings.ToolPreferences;
 import cn.lineai.feature.settings.ToolSettingsPage;
 import cn.lineai.feature.settings.TutorialPage;
-import cn.lineai.feature.settings.UpdateChecker;
-import cn.lineai.feature.settings.UpdateDialog;
-import cn.lineai.feature.settings.UpdatePreferences;
-import cn.lineai.feature.settings.VersionNumbers;
 import cn.lineai.shell.SshPreferences;
 import cn.lineai.shell.SshService;
 import cn.lineai.shell.TermuxClient;
@@ -192,6 +187,7 @@ public final class SettingsPageFactory {
             return new LicensesPage(host.activity(), host.tokens(), host.navigation()::back);
         }
         if (key.id() == SettingsScreens.THEME) return themePage();
+        if (key.id() == SettingsScreens.APPEARANCE) return appearancePage();
         if (key.id() == PageFactory.BROWSER) {
             cn.lineai.core.model.UiPreferences values = host.graph().preferences().state().values;
             return new WebPage(host.activity(), host.tokens(),
@@ -486,40 +482,16 @@ public final class SettingsPageFactory {
                 AppInfo.label(host.activity()), AppInfo.versionName(host.activity()),
                 AppInfo.versionCode(host.activity()), new AboutPage.Listener() {
                     public void openGithub() {
-                        host.openLink("https://github.com/LangLang03/LineCodePro");
+                        host.openLink(UpdateActions.REPOSITORY_URL);
                     }
                     public void openLicenses() {
                         host.navigation().push(SettingsScreens.LICENSES.key(
                                 Params.Empty.INSTANCE));
                     }
-                    public void checkForUpdates() { checkForUpdates(); }
+                    public void checkForUpdates() {
+                        UpdateActions.check(host);
+                    }
                 });
-    }
-
-    /** Checks the latest GitHub release on io and renders the dialog or a status toast. */
-    private void checkForUpdates() {
-        // The manual check is the user's opt-in to update checks, so record it before the request
-        // can fail; later launches may then check automatically unless reminders are muted.
-        new UpdatePreferences(host.graph().settings()).setManualChecked(true);
-        Toast.makeText(host.activity(), R.string.update_checking, Toast.LENGTH_SHORT).show();
-        Scheduler scheduler = host.graph().scheduler();
-        String current = AppInfo.versionName(host.activity());
-        scheduler.io(() -> {
-            ReleaseInfo release = UpdateChecker.latest();
-            scheduler.main(() -> {
-                if (release == null) {
-                    Toast.makeText(host.activity(), R.string.update_check_failed,
-                            Toast.LENGTH_LONG).show();
-                } else if (VersionNumbers.isNewer(release.version, current)) {
-                    UpdateDialog.show(host.activity(), host.tokens(), release,
-                            new UpdatePreferences(host.graph().settings()),
-                            () -> host.openLink(release.htmlUrl));
-                } else {
-                    Toast.makeText(host.activity(), R.string.update_up_to_date,
-                            Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
     }
 
     /** Theme page persisting mode and custom colors and applying them immediately. */
@@ -527,11 +499,49 @@ public final class SettingsPageFactory {
         ThemePreferences theme = host.graph().themePreferences();
         return new ThemeSettingsPage(host.activity(), host.tokens(), host.navigation()::back,
                 theme.mode(), theme.customColors(),
-                mode -> theme.saveMode(mode, () -> host.graph().theme().apply(theme.resolve(mode,
-                        theme.customColors(), isNightMode()))),
-                colors -> theme.saveColors(colors, () -> host.graph().theme().apply(
-                        cn.lineai.core.model.ThemePalette.customDefault()
-                                .withCustomColors(colors))));
+                mode -> theme.saveMode(mode, this::applyTheme),
+                colors -> theme.saveColors(colors, this::applyTheme),
+                () -> host.navigation().push(SettingsScreens.APPEARANCE.key(
+                        Params.Empty.INSTANCE)));
+    }
+
+    /** Backdrop and transparency page; previews live and persists on release. */
+    private View appearancePage() {
+        ThemePreferences theme = host.graph().themePreferences();
+        return new AppearanceSettingsPage(host.activity(), host.tokens(), host.navigation()::back,
+                () -> !theme.backdropPath().isEmpty(), theme.transparency(), theme.frosted(),
+                new AppearanceSettingsPage.Listener() {
+                    public void pickBackdrop() {
+                        host.pickBackdropImage();
+                    }
+
+                    public void clearBackdrop() {
+                        host.clearBackdropImage();
+                    }
+
+                    public void onPreview(int percent) {
+                        host.graph().theme().apply(theme.preview(percent, isNightMode()));
+                    }
+
+                    public void onTransparency(int percent) {
+                        theme.saveTransparency(percent, this::refreshTheme);
+                    }
+
+                    public void onFrosted(boolean frosted) {
+                        theme.saveBackdrop(theme.backdropPath(), frosted, theme.transparency(),
+                                this::refreshTheme);
+                    }
+
+                    /** Re-renders after an asynchronous write completes. */
+                    private void refreshTheme() {
+                        applyTheme();
+                    }
+                });
+    }
+
+    /** Resolves the persisted palette plus transparency and publishes it to every view. */
+    private void applyTheme() {
+        host.graph().theme().apply(host.graph().themePreferences().tinted(isNightMode()));
     }
 
     /** Dark configuration check used when resolving theme palettes. */
