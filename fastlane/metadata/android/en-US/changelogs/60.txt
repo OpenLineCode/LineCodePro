@@ -1,0 +1,1 @@
+Fix a startup crash on Android 16 and other Android 11+ devices when system bar icons are configured before the window decor is initialized. Light and dark system bar icons continue to follow the selected app theme.

@@ -50,6 +50,8 @@ final class WindowChrome {
      * @param dark true when the active palette is dark, which needs light icons
      */
     static void applySystemBars(Window window, boolean dark) {
+        // PhoneWindow.getInsetsController() dereferences the decor even before setContentView().
+        View decor = window.getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController controller = window.getInsetsController();
             if (controller == null) return;
@@ -58,7 +60,6 @@ final class WindowChrome {
             controller.setSystemBarsAppearance(dark ? 0 : mask, mask);
             return;
         }
-        View decor = window.getDecorView();
         int flags = decor.getSystemUiVisibility();
         int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         decor.setSystemUiVisibility(dark ? flags & ~light : flags | light);
