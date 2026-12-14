@@ -32,7 +32,7 @@ public final class SafActions {
     /** Chat video attachment picker request code. */
     public static final int REQUEST_VIDEO = 7408;
     /** Custom backdrop image picker request code. */
-    public static final int REQUEST_BACKDROP = 7409;
+    public static final int REQUEST_BACKDROP = 7410;
 
     /** Utility class; instantiation is not permitted. */
     private SafActions() {

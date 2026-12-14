@@ -508,8 +508,7 @@ public final class SettingsPageFactory {
     /** Backdrop and transparency page; previews live and persists on release. */
     private View appearancePage() {
         ThemePreferences theme = host.graph().themePreferences();
-        return new AppearanceSettingsPage(host.activity(), host.tokens(), host.navigation()::back,
-                () -> !theme.backdropPath().isEmpty(), theme.transparency(), theme.frosted(),
+        return new AppearanceSettingsPage(host.activity(), host.tokens(), host.navigation()::back, theme,
                 new AppearanceSettingsPage.Listener() {
                     public void pickBackdrop() {
                         host.pickBackdropImage();

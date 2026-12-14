@@ -536,8 +536,8 @@ public final class ChatScreenView extends FrameLayout implements Observable.Obse
     /** Restyles every child in place. */
     public void applyTokens(Tokens current) {
         tokens = current;
+        // Paint the page tint once so the timeline and its rows share the same transparency.
         setBackgroundColor(current.bg);
-        content.setBackgroundColor(current.bg);
         notice.setTextColor(current.danger);
         selectionBar.applyTokens(current);
         header.applyTokens(current);

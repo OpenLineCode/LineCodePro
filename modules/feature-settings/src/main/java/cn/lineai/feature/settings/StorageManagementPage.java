@@ -52,7 +52,6 @@ public final class StorageManagementPage extends LinearLayout
         this.theme = new ThemeBinder(tokens);
         this.listener = listener;
         setOrientation(VERTICAL);
-        theme.bind(t -> setBackgroundColor(t.bg));
 
         ScreenBar bar = new ScreenBar(context, theme, R.string.screen_storage_title,
                 Icons.CHEVRON_LEFT, R.string.common_back, back,

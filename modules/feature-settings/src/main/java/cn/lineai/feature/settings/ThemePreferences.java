@@ -23,6 +23,7 @@ public final class ThemePreferences {
 
     private final SettingsStore settings;
     private final Scheduler scheduler;
+    private int backdropRevision;
 
     /**
      * Creates a theme preference facade.
@@ -132,6 +133,11 @@ public final class ThemePreferences {
         return settings.get(BACKDROP_KEY, "");
     }
 
+    /** Main-thread cache revision for replacements that reuse the same private file path. */
+    public int backdropRevision() {
+        return backdropRevision;
+    }
+
     /**
      * Returns whether the backdrop is blurred.
      *
@@ -198,7 +204,10 @@ public final class ThemePreferences {
             settings.put(BACKDROP_KEY, path == null ? "" : path);
             settings.put(FROSTED_KEY, Boolean.toString(frosted));
             settings.put(TRANSPARENCY_KEY, Integer.toString(clamp(Integer.toString(percent))));
-            scheduler.main(done);
+            scheduler.main(() -> {
+                backdropRevision++;
+                done.run();
+            });
         });
     }
 

@@ -162,7 +162,6 @@ final class MessageRow extends LinearLayout {
     /** Restyles in place so focus, scroll position and disclosures survive theme switches. */
     void applyTokens(Tokens current) {
         tokens = current;
-        setBackgroundColor(current.bg);
         if (user) {
             userText.setTextColor(Ui.textOn(current, current.userBubble));
             userText.setBackground(Ui.rounded(getContext(), current.userBubble, 18));
@@ -220,13 +219,13 @@ final class MessageRow extends LinearLayout {
         actions.setVisibility(actionsVisible ? VISIBLE : GONE);
     }
 
-    /** Draws the selected outline or the plain background. */
+    /** Draws only the selection highlight over the shared chat background. */
     private void applySelection() {
         if (selected) {
             setBackground(Ui.roundedStroke(getContext(), tokens.accentMuted, 12,
                     tokens.borderLight));
         } else {
-            setBackgroundColor(tokens.bg);
+            setBackground(null);
         }
     }
 

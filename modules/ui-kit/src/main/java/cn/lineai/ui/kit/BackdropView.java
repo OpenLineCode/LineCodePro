@@ -8,7 +8,7 @@ import android.widget.ImageView;
 /**
  * Full-bleed backdrop layer drawn behind the chat and every settings page.
  *
- * <p>The layer remembers the source key it was last filled with, so a theme change that does not
+ * <p>The layer remembers the last requested source key, so a theme change that does not
  * touch the backdrop image never re-decodes megabytes of pixels. Callers decode on a background
  * thread and hand the finished bitmap over on the main thread through {@link #show}.</p>
  */
@@ -39,23 +39,25 @@ public final class BackdropView extends ImageView {
     }
 
     /**
-     * Reports whether the layer already shows the requested source.
+     * Claims the latest request before decoding so repeated live previews share one load.
      *
-     * @param key identifier combining the image path and the frosted flag
-     * @return true when a decode can be skipped
+     * @param key identifier combining the image path, frosted flag and revision
+     * @return true when the caller should load the new source
      */
-    public boolean isCurrent(String key) {
-        return getVisibility() == VISIBLE && key.equals(sourceKey);
+    public boolean beginLoad(String key) {
+        if (key.equals(sourceKey)) return false;
+        sourceKey = key;
+        return true;
     }
 
     /**
-     * Shows a decoded backdrop, or hides the layer when the bitmap is null.
+     * Shows or clears the latest backdrop, ignoring decodes superseded by another request.
      *
      * @param bitmap decoded image, or null to clear the backdrop
      * @param key identifier of the source the bitmap came from
      */
     public void show(Bitmap bitmap, String key) {
-        sourceKey = bitmap == null ? "" : key;
+        if (!key.equals(sourceKey)) return;
         setImageBitmap(bitmap);
         setVisibility(bitmap == null ? GONE : VISIBLE);
     }

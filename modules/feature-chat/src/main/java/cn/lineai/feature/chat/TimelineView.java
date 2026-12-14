@@ -73,7 +73,6 @@ public final class TimelineView extends FrameLayout implements SelectionHost {
     public TimelineView(Context context, Tokens tokens) {
         super(context);
         this.tokens = tokens;
-        setBackgroundColor(tokens.bg);
 
         scroll = new ScrollView(context);
         scroll.setFillViewport(true);
@@ -185,10 +184,9 @@ public final class TimelineView extends FrameLayout implements SelectionHost {
         }
     }
 
-    /** Restyles the container, empty state and every row in place. */
+    /** Restyles the empty state, jump button and every row in place. */
     public void applyTokens(Tokens current) {
         tokens = current;
-        setBackgroundColor(current.bg);
         restyleEmptyState();
         jumpToBottom.setIconColor(current.textOnColor);
         jumpToBottom.setBackground(Ui.roundedStroke(getContext(), current.accent, 22,
@@ -386,7 +384,6 @@ public final class TimelineView extends FrameLayout implements SelectionHost {
         Context context = getContext();
         emptyState.removeAllViews();
         emptyState.setGravity(Gravity.START);
-        emptyState.setBackgroundColor(current.bg);
         Ui.padding(emptyState, 28, 104, 28, 64);
 
         emptyTitle = Ui.text(context, context.getString(R.string.chat_empty_title),
@@ -427,7 +424,6 @@ public final class TimelineView extends FrameLayout implements SelectionHost {
         }
         emptyTitle.setTextColor(tokens.text);
         emptyDescription.setTextColor(tokens.textSecondary);
-        emptyState.setBackgroundColor(tokens.bg);
         if (emptyActionButton != null) {
             emptyActionButton.setTextColor(tokens.textOnColor);
             emptyActionButton.setBackground(Ui.rounded(getContext(), tokens.accent, 22));

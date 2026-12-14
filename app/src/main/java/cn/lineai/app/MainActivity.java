@@ -9,7 +9,6 @@ import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -75,7 +74,7 @@ import cn.lineai.ui.tokens.Tokens;
  * {@code PageHost} contracts by delegating to the app graph and {@link HostActions}.
  */
 public final class MainActivity extends Activity implements cn.lineai.feature.chat.ChatScreenHost, cn.lineai.runtime.PageHost {
-    /** Root chat screen; the only entry that renders underneath the overlay host. */
+    /** Root chat screen, kept mounted while a pushed page is visible. */
     private static final ScreenId<UiState, Params.Empty> CHAT = new ScreenId<>("chat", null, true, Params.Empty::fromArgs);
     private AppGraph graph;
     private Tokens tokens;
@@ -86,8 +85,6 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
     private final Scope scope = new Scope();
     private ErrorCode lastSettingsError;
     private Dialog dialog;
-    private FrameLayout root;
-    private cn.lineai.ui.kit.BackdropView backdrop;
 
     /** Builds the chat view, overlay host and back stack; restores saved navigation. */
     @Override protected void onCreate(Bundle saved) {
@@ -101,11 +98,9 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         tokens = graph.theme().current();
         WindowChrome.apply(getWindow());
         WindowChrome.applySystemBars(getWindow(), tokens.isDark());
-        root = new FrameLayout(this);
-        paintRoot(tokens);
-        backdrop = new cn.lineai.ui.kit.BackdropView(this);
+        FrameLayout root = new FrameLayout(this);
+        cn.lineai.ui.kit.BackdropView backdrop = new cn.lineai.ui.kit.BackdropView(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
-        cn.lineai.runtime.BackdropActions.load(this, backdrop);
         chat = new ChatScreenView(this, graph.chat(), tokens);
         chat.setHost(this);
         // The registry publishes on observe, so wire it after the view exists; scope-tracked.
@@ -127,8 +122,13 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         navigation.push(CHAT.key(Params.Empty.INSTANCE));
         pages = new cn.lineai.runtime.PageFactory(this);
         screens = new ScreenHost(overlay, navigation, this::createScreen);
-        scope.track(navigation.observe(entries -> chat.setImportantForAccessibility(entries.size() > 1
-                ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO)));
+        scope.track(navigation.observe(entries -> {
+            // Translucent pages must reveal the shared backdrop without losing the chat layout.
+            boolean covered = entries.size() > 1;
+            chat.setVisibility(covered ? View.INVISIBLE : View.VISIBLE);
+            chat.setImportantForAccessibility(covered ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
@@ -139,7 +139,8 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         }
         scope.track(graph.theme().observe(t -> {
             tokens = t;
-            paintRoot(t);
+            // Keep an opaque theme colour behind transparent pixels and pending image loads.
+            root.setBackgroundColor(t.bg | 0xFF000000);
             WindowChrome.applySystemBars(getWindow(), t.isDark());
             chat.applyTokens(t);
             screens.applyTokens(t);
@@ -147,12 +148,6 @@ public final class MainActivity extends Activity implements cn.lineai.feature.ch
         }));
         scope.track(graph.preferences().observe(this::settingsChanged));
         graph.chat().setModelMissingHandler(this::onOpenModelSettings);
-    }
-
-    /** Paints the window backdrop: a flat colour, or nothing at all behind a custom image. */
-    private void paintRoot(Tokens current) {
-        boolean hasBackdrop = !graph.themePreferences().backdropPath().isEmpty();
-        root.setBackgroundColor(hasBackdrop ? Color.TRANSPARENT : current.bg);
     }
 
     /** Screen-host factory hook delegating to the page factory. */

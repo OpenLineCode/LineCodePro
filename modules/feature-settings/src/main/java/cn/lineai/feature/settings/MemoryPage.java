@@ -118,7 +118,6 @@ public final class MemoryPage extends LinearLayout
         this.theme = new ThemeBinder(tokens);
         this.listener = listener;
         setOrientation(VERTICAL);
-        theme.bind(t -> setBackgroundColor(t.bg));
         headerHost = new FrameLayout(context);
         addView(headerHost, new LayoutParams(-1, -2));
         ScrollView scroll = new ScrollView(context);

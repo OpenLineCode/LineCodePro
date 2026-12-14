@@ -15,8 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import java.util.function.BooleanSupplier;
-
 import cn.lineai.ui.i18n.R;
 import cn.lineai.ui.kit.Icons;
 import cn.lineai.ui.kit.PreferenceRow;
@@ -58,9 +56,10 @@ public final class AppearanceSettingsPage extends SettingsPage {
     private static final long PREVIEW_INTERVAL_MS = 80;
 
     private final Listener listener;
-    private final BooleanSupplier backdropSet;
+    private final ThemePreferences preferences;
     private final PreferenceRow backdropRow;
     private final PreferenceRow removeRow;
+    private final PreferenceRow frostedRow;
     private final SeekBar slider;
     private final EditText input;
     private TextView hint;
@@ -75,18 +74,14 @@ public final class AppearanceSettingsPage extends SettingsPage {
      * @param context hosting context
      * @param tokens palette snapshot for the initial render
      * @param back action invoked when the user navigates back
-     * @param backdropSet reports whether a backdrop image is currently configured
-     * @param transparency persisted transparency percentage
-     * @param frosted persisted frosted-glass flag
+     * @param preferences current backdrop settings, including asynchronous picker changes
      * @param listener host callbacks for the picker and the display preferences
      */
     public AppearanceSettingsPage(Context context, Tokens tokens, Runnable back,
-                                  BooleanSupplier backdropSet, int transparency, boolean frosted,
-                                  Listener listener) {
+                                  ThemePreferences preferences, Listener listener) {
         super(context, R.string.screen_appearance_title, tokens, back);
         this.listener = listener;
-        this.backdropSet = backdropSet;
-        this.transparency = clamp(transparency);
+        this.preferences = preferences;
         Ui.padding(content, 0, 8, 0, 100);
 
         SettingsSection backdrop = section(R.string.screen_appearance_backdrop_section);
@@ -98,45 +93,40 @@ public final class AppearanceSettingsPage extends SettingsPage {
         removeRow = new PreferenceRow(context, theme, PreferenceRow.Style.ACTION,
                 Icons.TRASH_2, R.string.screen_appearance_backdrop_remove,
                 R.string.screen_appearance_backdrop_remove_desc);
-        removeRow.setOnClickListener(v -> {
-            listener.clearBackdrop();
-            refreshBackdropState();
-        });
+        removeRow.setOnClickListener(v -> listener.clearBackdrop());
         backdrop.row(removeRow, false, 0);
-        refreshBackdropState();
 
         SettingsSection display = section(R.string.screen_appearance_display_section);
         slider = new SeekBar(context);
         slider.setMax(MAX_TRANSPARENCY);
-        slider.setProgress(this.transparency);
         input = buildInput();
         display.row(buildTransparencyRow(), true, 0);
-        PreferenceRow frostedRow = new PreferenceRow(context, theme, PreferenceRow.Style.SWITCH,
+        frostedRow = new PreferenceRow(context, theme, PreferenceRow.Style.SWITCH,
                 Icons.SPARKLES, R.string.screen_appearance_frosted_title,
                 R.string.screen_appearance_frosted_desc);
-        frostedRow.checked(frosted);
         frostedRow.onToggle(listener::onFrosted);
         display.row(frostedRow, false, 0);
 
-        theme.bind(this::restyle);
+        theme.bind(t -> refreshBackdropState());
         bindSlider();
         bindInput();
     }
 
-    /** Reflects the current backdrop state in the picker row and the delete action. */
+    /** Imports and removals update the controls, but a live preview owns its pending value. */
     private void refreshBackdropState() {
-        boolean present = backdropSet.getAsBoolean();
+        boolean present = !preferences.backdropPath().isEmpty();
         backdropRow.descriptionText(getContext().getString(present
                 ? R.string.screen_appearance_backdrop_set
                 : R.string.screen_appearance_backdrop_none));
         removeRow.setVisibility(present ? View.VISIBLE : View.GONE);
+        frostedRow.checked(preferences.frosted());
+        if (!dirty) syncTransparency(preferences.transparency());
     }
 
     /** Builds the numeric field that mirrors the slider. */
     private EditText buildInput() {
         Context context = getContext();
         EditText field = new EditText(context);
-        field.setText(Integer.toString(transparency));
         field.setTextSize(Tokens.FONT_MD);
         field.setSingleLine(true);
         field.setGravity(Gravity.CENTER);
@@ -196,7 +186,7 @@ public final class AppearanceSettingsPage extends SettingsPage {
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
                 if (!fromUser || syncing) return;
-                apply(value, false);
+                apply(value);
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {
@@ -214,13 +204,11 @@ public final class AppearanceSettingsPage extends SettingsPage {
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
 
-            @Override public void afterTextChanged(Editable s) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
 
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+            @Override public void afterTextChanged(Editable s) {
                 if (syncing) return;
-                String text = s == null ? "" : s.toString().trim();
-                int value = text.isEmpty() ? 0 : clamp(parse(text));
-                apply(value, true);
+                apply(parse(s.toString()));
             }
         });
         input.setOnEditorActionListener((view, action, event) -> {
@@ -234,22 +222,26 @@ public final class AppearanceSettingsPage extends SettingsPage {
         });
     }
 
-    /** Applies one transparency value to the widgets and previews it. */
-    private void apply(int value, boolean fromForm) {
-        int clamped = clamp(value);
-        transparency = clamped;
+    /** Mirrors both user edits and stored values without feeding changes back to the listener. */
+    private void syncTransparency(int value) {
+        transparency = clamp(value);
         syncing = true;
-        if (slider.getProgress() != clamped) slider.setProgress(clamped);
-        String text = Integer.toString(clamped);
-        if (fromForm && !text.equals(input.getText().toString())) input.setText(text);
+        if (slider.getProgress() != transparency) slider.setProgress(transparency);
+        String text = Integer.toString(transparency);
+        if (!text.contentEquals(input.getText())) input.setText(text);
         syncing = false;
+    }
+
+    /** Applies one transparency value to the widgets and previews it. */
+    private void apply(int value) {
+        syncTransparency(value);
         dirty = true;
         // A palette repaint restyles the whole screen, so throttle the live preview: about a dozen
         // updates a second still feels continuous and keeps dragging cheap on long conversations.
         long now = android.os.SystemClock.uptimeMillis();
         if (now - lastPreviewMs < PREVIEW_INTERVAL_MS) return;
         lastPreviewMs = now;
-        listener.onPreview(clamped);
+        listener.onPreview(transparency);
     }
 
     /** Persists the pending value, if any, so dragging never floods the settings store. */
@@ -262,16 +254,6 @@ public final class AppearanceSettingsPage extends SettingsPage {
     /** Persists a pending value before the page is discarded. */
     @Override public void dispose() {
         commit();
-    }
-
-    /** Restyles the widgets that are not covered by a row's own binding. */
-    private void restyle(Tokens tokens) {
-        refreshBackdropState();
-        slider.setProgressTintList(ColorStateList.valueOf(tokens.accent));
-        slider.setThumbTintList(ColorStateList.valueOf(tokens.accent));
-        input.setTextColor(tokens.text);
-        input.setBackground(Ui.roundedStroke(getContext(), tokens.surfaceLight, 8,
-                tokens.borderLight));
     }
 
     /** Parses a numeric string, treating garbage as zero. */

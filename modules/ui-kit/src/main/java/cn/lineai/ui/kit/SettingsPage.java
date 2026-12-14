@@ -58,7 +58,6 @@ public class SettingsPage extends LinearLayout implements cn.lineai.ui.tokens.To
         super(context);
         theme = new ThemeBinder(tokens);
         setOrientation(VERTICAL);
-        theme.bind(t -> setBackgroundColor(t.bg));
         bar = new ScreenBar(context, theme, title, Icons.CHEVRON_LEFT,
                 R.string.common_back, back, rightIcon, rightDescription, rightAction);
         addView(bar, new LayoutParams(-1, -2));

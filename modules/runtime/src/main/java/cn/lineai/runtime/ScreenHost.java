@@ -153,10 +153,10 @@ public final class ScreenHost implements AutoCloseable {
                 .start();
     }
 
-    /** Slides a still-cached view off screen and hides it; the view stays in the map. */
+    /** Matches the incoming slide so translucent pages travel side by side without overlap. */
     private void animateOut(View view, float target, long duration) {
         view.animate().translationX(target).setDuration(duration)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
                 .withEndAction(() -> {
                     view.setVisibility(View.GONE);
                     view.setTranslationX(0f);
@@ -186,7 +186,7 @@ public final class ScreenHost implements AutoCloseable {
         exiting.clear();
     }
 
-    /** Repaints the container background and forwards new tokens to every token-aware page. */
+    /** Paints the page tint once across the window and insets, then restyles each page. */
     public void applyTokens(Tokens tokens) {
         container.setBackgroundColor(tokens.bg);
         for (View view : views.values()) {

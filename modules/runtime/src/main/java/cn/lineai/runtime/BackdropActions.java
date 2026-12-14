@@ -101,8 +101,8 @@ public final class BackdropActions {
         ThemePreferences theme = host.graph().themePreferences();
         String path = theme.backdropPath();
         boolean frosted = theme.frosted();
-        String key = path + '|' + frosted;
-        if (layer.isCurrent(key)) return;
+        String key = path + '|' + frosted + '|' + theme.backdropRevision();
+        if (!layer.beginLoad(key)) return;
         if (path.isEmpty()) {
             layer.show(null, key);
             return;
